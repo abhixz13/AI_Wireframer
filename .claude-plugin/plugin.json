@@ -1,0 +1,55 @@
+{
+  "name": "pm-thought-partner",
+  "version": "1.3.0",
+  "description": "Strategic thinking partner for product decisions. Works through problems conversationally, challenges assumptions, helps you ship faster. Grounded in frameworks from Marty Cagan, Teresa Torres, Elena Verna, Brian Balfour, Chip Huyen, and more. Plus backlog automation with Linear/GitHub integration.",
+  "author": {
+    "name": "abhixz13"
+  },
+  "repository": "https://github.com/abhixz13/pm-thought-partner",
+  "license": "MIT",
+  "homepage": "https://github.com/abhixz13/pm-thought-partner#readme",
+  "skills": [
+    "./skills/workspace-calibration",
+    "./skills/pm-frameworks",
+    "./skills/agent-workflow",
+    "./skills/prd-writer",
+    "./skills/prompt-engineering"
+  ],
+  "commands": [
+    ".claude/commands/strategy-session.md",
+    ".claude/commands/reflect.md",
+    ".claude/commands/memory-init.md",
+    ".claude/commands/linear-calibrate.md",
+    ".claude/commands/project-health.md",
+    ".claude/commands/issue-audit.md",
+    ".claude/commands/lno-prioritize.md",
+    ".claude/commands/four-risks.md",
+    ".claude/commands/now-next-later.md",
+    ".claude/commands/growth-loops.md",
+    ".claude/commands/four-fits.md",
+    ".claude/commands/ai-cost-check.md",
+    ".claude/commands/ai-health-check.md",
+    ".claude/commands/start-evals.md",
+    ".claude/commands/pmf-survey.md",
+    ".claude/commands/competitive-research.md",
+    ".claude/commands/coder.md",
+    ".claude/commands/prd.md",
+    ".claude/commands/prompt-engineering.md"
+  ],
+  "agents": [],
+  "hooks": [],
+  "keywords": [
+    "product-management",
+    "pm-frameworks",
+    "marty-cagan",
+    "elena-verna",
+    "brian-balfour",
+    "teresa-torres",
+    "linear",
+    "roadmapping",
+    "discovery",
+    "growth",
+    "ai-products",
+    "product-strategy"
+  ]
+}

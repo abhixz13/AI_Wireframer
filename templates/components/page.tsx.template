@@ -1,0 +1,16 @@
+import React from 'react'
+{{#imports}}
+import {{component}} from '../components/{{component}}'
+{{/imports}}
+
+const {{page_name}}: React.FC = () => {
+  return (
+    <div className="min-h-screen {{container_classes}}">
+      {{#components}}
+      <{{component}} />
+      {{/components}}
+    </div>
+  )
+}
+
+export default {{page_name}}

@@ -1,0 +1,13 @@
+{
+  "name": "pm-thought-partner",
+  "owner": {
+    "name": "abhixz13"
+  },
+  "plugins": [
+    {
+      "name": "pm-thought-partner",
+      "source": "./",
+      "description": "Strategic thinking partner for product decisions"
+    }
+  ]
+}

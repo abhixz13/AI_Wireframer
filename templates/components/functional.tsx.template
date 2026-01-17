@@ -1,0 +1,22 @@
+import React from 'react'
+{{#has_icons}}
+import { {{icons}} } from 'lucide-react'
+{{/has_icons}}
+
+{{#has_props}}
+interface {{component_name}}Props {
+{{#props}}
+  {{prop_name}}{{#optional}}?{{/optional}}: {{prop_type}}
+{{/props}}
+}
+{{/has_props}}
+
+const {{component_name}}: React.FC{{#has_props}}<{{component_name}}Props>{{/has_props}} = ({{#has_props}}{ {{prop_names}} }{{/has_props}}) => {
+  return (
+    <div className="{{classes}}">
+      {{content}}
+    </div>
+  )
+}
+
+export default {{component_name}}

@@ -1,0 +1,16 @@
+import { Routes, Route } from 'react-router-dom'
+{{#imports}}
+import {{component}} from './pages/{{component}}'
+{{/imports}}
+
+function App() {
+  return (
+    <Routes>
+{{#routes}}
+      <Route path="{{path}}" element={<{{component}} />} />
+{{/routes}}
+    </Routes>
+  )
+}
+
+export default App
