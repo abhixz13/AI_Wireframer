@@ -99,6 +99,23 @@ These are the outcome-based metrics that determine if the generated code is read
 In the **Plan C Workflow**, the system automatically runs these gates after the final "Tie & Polish" phase. If any gate fails, the system issues a **"Production Alert"**—a detailed report suggesting automated optimization epics (e.g., "Add Telemetry", "License Fix") before final deployment.
 
 ---
+
+## 6. 🛡️ Phase 4: Autonomous Supervisor Metrics (Evals v3.0)
+
+These metrics define the success of the **Self-Healing Loop**. We measure not just code output, but operational resilience.
+
+| Metric | Definition | Target | Why it matters |
+| :--- | :--- | :--- | :--- |
+| **SRR (Self-Recovery Rate)** | When a build error occurs, how often does the system fix it *without* human help? | **> 90%** | If this is low, the "Autonomous" promise is broken. |
+| **MTTR (Mean Time To Recovery)** | How many seconds does it take from "Error Detected" to "Patch Applied"? | **< 15s** | If this is slow, the user will context-switch and lose focus. |
+| **Fidelity Score** | Computer Vision similarity score (0-100%) between the *User's Spec* and the *Rendered Screenshot*. | **> 85%** | Ensures the AI isn't just writing "clean code" that looks wrong. |
+| **Hallucination Frequency** | Number of times the AI invents a file or import that doesn't exist. | **< 2%** | Measures the effectiveness of our "Context Management" and "Surgical Patching." |
+
+### Decision Framework:
+*   If **SRR < 80%** → Prioritize `DevServerMonitor` (Sentinel) improvements.
+*   If **Fidelity Score < 80%** → Prioritize `VisualAuditAgent` prompts.
+
+---
 ---
 
 # ⚠️ [DEPRECATED] Antigravity AI Evaluation Framework (v1.0)
