@@ -140,6 +140,34 @@ Can prompt the LLM to automatically update and create tasks as well (through glo
 - [x] Instrument telemetry for `TTFV` & `CDR` (Integrated in Orchestrator)
 - [x] Update `main.py` with `resume`, `status`, and `build-epic` commands
 - [x] Validated stateful persistence across CLI sessions
+- [x] Initialized `autonomous-core` private branch for Phase D research
+
+---
+
+## 🚀 Implementation_PhaseD (The Autonomous Supervisor)
+**Objective:** Autonomous self-healing and proactive QA.
+
+### 📡 D1: The "Sentinel" (Console-Log SRE)
+- [ ] Implement `DevServerMonitor` to capture real-time Vite logs
+- [ ] Implement `ErrorInterpreter` to categorize runtime errors
+- [ ] Implement `AutoPathFixer` for autonomous import & path healing
+
+### 👁️ D2: Visual QA Gate (Vision AI Audit)
+- [ ] Integrate Playwright snapshots with GPT-4o-Vision Audit
+- [ ] Implement "Visual Regression" detection (UI vs Spec)
+- [ ] Implement "Blank Screen" recovery logic
+
+### 🔪 D3: Surgical Patching (Line-Level Efficiency)
+- [ ] Implement `apply_surgical_patch` tool (AST or Line-matching)
+- [ ] Transition `CodeGenerator` from "Full Rewrite" to "Diff Mode"
+- [ ] Implement conflict resolution for multi-agent file access
+
+### 📊 D4: Pro Dashboard (System Platform)
+- [ ] Implement `TelemetryAgent` for token & heal-event tracking
+- [ ] Design & Build "Self-Healing Insights" view in Platform UI
+- [ ] Integrate real-time project health gauges
+
+---
 
 ---
 

@@ -907,3 +907,60 @@ The move to Plan C is driven by the **"Critical Threshold"** of LLM performance.
 **END OF EVALUATION FRAMEWORK**
 
 *For questions or clarifications, refer to TASK.md, TECH_SPEC.md, and PLANNING.md*
+
+---
+
+# 🚀 Phase D: The Autonomous Supervisor (The "Pro" Core)
+
+**Status:** Implementation Roadmap (Autonomous Core Branch)  
+**Objective:** Transform AI_Wireframer from a linear generator into a closed-loop "Self-Healing" software factory.
+
+## 🌟 The North Star: Metrics of Success
+We are shifting the definition of success from "Code Output" to "Operational Reliability."
+
+| Metric | Phase C (Current) | Phase D (North Star) | Rationale |
+| :--- | :--- | :--- | :--- |
+| **TTFV** | ~45s (Post-build) | **< 10s (Streaming)** | Instant gratification via early-rendering. |
+| **CDR** | High (Epic-level) | **Low (Surgical)** | Line-level patching reduces hallucination. |
+| **SRR** | 20% (Manual Fix) | **> 95% (Auto-Detect)** | Machine-led recovery from React/Vite errors. |
+| **Fidelity** | 70% (Manual QA) | **> 90% (Vision QA)** | Automated visual alignment with the prompt. |
+
+---
+
+## 🛠️ Phase D: Granular Implementation Tasks
+
+### D1: The "Sentinel" (Observability Gate)
+*   **Core Implementation**: Implement a `LogMonitor` that pipes the Dev Server's `stdout` and `stderr` into a diagnostic buffer.
+*   **Self-Healing Logic**: Map common errors (e.g., `Module not found`, `ReferenceError`) to specific agent tool calls (e.g., `npm install`, `add_missing_import`).
+*   **Sub-tasks**:
+    - [ ] Implement `StreamListener` for subprocess logs.
+    - [ ] Build the `ErrorClassifier` agent to interpret stack traces.
+    - [ ] Integrate "Retry-with-Fix" logic into the Orchestrator loop.
+
+### D2: Visual QA Gate (Alignment Verification)
+*   **Core Implementation**: Leverage the `Playwright` integration to capture live UI states and use GPT-4o-Vision to audit the output against the original user intent.
+*   **Detection**: Identify "White Screens," "Z-Index Clashes," and "Layout Shifts."
+*   **Sub-tasks**:
+    - [ ] Create `VisualAuditAgent` with specialized vision prompts.
+    - [ ] Implement multi-route scraping for full-app coverage.
+    - [ ] Add "Visual Diff" reporting to the user console.
+
+### D3: Surgical Patching (The Scalpel)
+*   **Core Implementation**: Move away from full-file overwrites. Implement a tool that uses line-matching or AST (Abstract Syntax Tree) nodes to insert or modify code precisely.
+*   **Benefit**: Enables multiple agents to work on the same file without collisions and preserves the "Agile" speed of generation.
+*   **Sub-tasks**:
+    - [ ] Implement `apply_surgical_patch` tool using `difflib` or `ast`.
+    - [ ] Update `CodeGenerator` to emit "Diff Blocks" instead of files in `pro` mode.
+    - [ ] Create `ConflictResolver` for simultaneous file edits.
+
+### D4: Professional Dashboard (The Platform UI)
+*   **Core Implementation**: Use the Antigravity UI platform to build a management console for the system itself.
+*   **Features**: Real-time token tracking, "Heal" event history, and project health gauges.
+*   **Sub-tasks**:
+    - [ ] Create `AnalyticsAgent` to aggregate build telemetry.
+    - [ ] Build the "Self-Audit" page in the platform UI.
+    - [ ] Integrate "Live Stream" of agent reasoning directly into the web interface.
+
+---
+
+**END OF PHASE D SPECIFICATION**
