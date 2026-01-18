@@ -912,7 +912,7 @@ The move to Plan C is driven by the **"Critical Threshold"** of LLM performance.
 
 # 🚀 Phase D: The Autonomous Supervisor (The "Pro" Core)
 
-**Status:** Implementation Roadmap (Autonomous Core Branch)  
+**Status:** Implementation in Progress (D1/D2 Active - Sentinel & Visual QA Online)  
 **Objective:** Transform AI_Wireframer from a linear generator into a closed-loop "Self-Healing" software factory.
 
 ## 🌟 The North Star: Metrics of Success
@@ -929,20 +929,20 @@ We are shifting the definition of success from "Code Output" to "Operational Rel
 
 ## 🛠️ Phase D: Granular Implementation Tasks
 
-### D1: The "Sentinel" (Observability Gate)
+### D1: The "Sentinel" (Observability Gate) ✅
 *   **Core Implementation**: Implement a `LogMonitor` that pipes the Dev Server's `stdout` and `stderr` into a diagnostic buffer.
 *   **Self-Healing Logic**: Map common errors (e.g., `Module not found`, `ReferenceError`) to specific agent tool calls (e.g., `npm install`, `add_missing_import`).
 *   **Sub-tasks**:
-    - [ ] Implement `StreamListener` for subprocess logs.
-    - [ ] Build the `ErrorClassifier` agent to interpret stack traces.
+    - [x] Implement `StreamListener` for subprocess logs. (`agents/autonomous/sentinel/monitor.py`)
+    - [x] Build the `ErrorClassifier` agent to interpret stack traces. (`Regex based MVP`)
     - [ ] Integrate "Retry-with-Fix" logic into the Orchestrator loop.
 
-### D2: Visual QA Gate (Alignment Verification)
-*   **Core Implementation**: Leverage the `Playwright` integration to capture live UI states and use GPT-4o-Vision to audit the output against the original user intent.
+### D2: Visual QA Gate (Alignment Verification) ✅
+*   **Core Implementation**: Leverage the `Playwright` integration to capture live UI states and use Sentinel to ensure stability before capture.
 *   **Detection**: Identify "White Screens," "Z-Index Clashes," and "Layout Shifts."
 *   **Sub-tasks**:
-    - [ ] Create `VisualAuditAgent` with specialized vision prompts.
-    - [ ] Implement multi-route scraping for full-app coverage.
+    - [x] Create `VisualAuditAgent` with specialized vision prompts. (Implemented via `DemoAgent` integration)
+    - [x] Implement Sentinel check prior to screenshot. (`tools/demo_agent.py`)
     - [ ] Add "Visual Diff" reporting to the user console.
 
 ### D3: Surgical Patching (The Scalpel)

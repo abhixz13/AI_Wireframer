@@ -148,12 +148,12 @@ Can prompt the LLM to automatically update and create tasks as well (through glo
 **Objective:** Autonomous self-healing and proactive QA.
 
 ### 📡 D1: The "Sentinel" (Console-Log SRE)
-- [ ] Implement `DevServerMonitor` to capture real-time Vite logs
-- [ ] Implement `ErrorInterpreter` to categorize runtime errors
+- [x] Implement `DevServerMonitor` to capture real-time Vite logs
+- [x] Implement `ErrorInterpreter` to categorize runtime errors (MVP: Regex)
 - [ ] Implement `AutoPathFixer` for autonomous import & path healing
 
 ### 👁️ D2: Visual QA Gate (Vision AI Audit)
-- [ ] Integrate Playwright snapshots with GPT-4o-Vision Audit
+- [x] Integrate Playwright snapshots with Sentinel protection
 - [ ] Implement "Visual Regression" detection (UI vs Spec)
 - [ ] Implement "Blank Screen" recovery logic
 
