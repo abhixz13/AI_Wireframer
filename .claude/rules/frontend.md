@@ -9,6 +9,13 @@ paths:
   - "**/*.js"
 ---
 
+### 🛡️ Strict Linting Constraints (Phase D - The Sentinel)
+All generated code is subject to **Sentinel Inspection**. The following will trigger an immediate auto-fix intervention:
+1.  **No `any` Types**: Use `interface` or `type` definitions for all data.
+2.  **No Unused Variables**: If it's not used, delete it.
+3.  **No Console.log**: Production code must be silent.
+4.  **No Broken Imports**: All paths must resolve or be aliased correctly.
+
 ### Frontend Code Generation Patterns
 
 **Generated Project Structure:**

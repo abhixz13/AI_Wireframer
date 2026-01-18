@@ -1,5 +1,10 @@
-# Antigravity Design System (v1.0)
+# Antigravity Design System (v2.0 - Phase D)
 *Design Guidelines adapted from High-Fidelity Professional Standards.*
+
+## ⛔ HARD CONSTRAINTS (Phase D Supervisor)
+1. **Token Enforcement**: AI Agents MUST use semantic tokens (e.g., `primary`, `text-lg`) instead of raw values (`#3b82f6`, `18px`).
+2. **Visual Audit**: The Visual QA Agent deals with "Visual Drifts" by comparing rendered output against these tokens.
+3. **No Magic Numbers**: Pixel values for margin/padding are forbidden. Use the `space` scale.
 
 ## 1. Color System (OKLCH Semantic Tokens)
 - **Primary**: Brand identity & CTAs (`--primary`)
