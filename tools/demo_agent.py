@@ -5,8 +5,16 @@ import subprocess
 import time
 import socket
 from pathlib import Path
-from typing import Optional
+from typing import Optional, List, Dict
 from playwright.sync_api import sync_playwright
+from agents.autonomous.sentinel import SentinelRegistry
+
+class DemoDiagnostic(Dict):
+    """Container for screenshot path and any detected errors."""
+    screenshot: Path
+    console_logs: List[str]
+    page_errors: List[str]
+    is_blank: bool
 
 class DemoAgent:
     """Orchestrates headless browser verification of prototypes."""
@@ -15,6 +23,7 @@ class DemoAgent:
         self.project_path = Path(project_path)
         self.process: Optional[subprocess.Popen] = None
         self.port: Optional[int] = None
+        self.monitor = None
 
     def _find_free_port(self) -> int:
         """Find an available port on localhost."""
@@ -23,25 +32,24 @@ class DemoAgent:
             return s.getsockname()[1]
 
     def start_dev_server(self) -> int:
-        """Start the Vite dev server."""
+        """Start the Vite dev server with Sentinel monitoring."""
         self.port = self._find_free_port()
-        print(f"📡 Starting dev server on port {self.port}...")
+        print(f"📡 Starting Sentinel-monitored server on port {self.port}...")
         
-        # We use --port to ensure Vite uses our found free port
-        # We also use --strictPort to fail if the port is taken
-        self.process = subprocess.Popen(
-            ["npm", "run", "dev", "--", "--port", str(self.port), "--strictPort"],
-            cwd=self.project_path,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            preexec_fn=os.setsid  # Create a process group to kill children easily on Unix
-        )
+        # Use the Sentinel Registry to start monitoring
+        self.monitor = SentinelRegistry.start_monitoring(self.project_path, self.port)
         
         # Wait for "ready" signal in logs or timeout
         start_time = time.time()
         timeout = 30 # seconds
         
         while time.time() - start_time < timeout:
+            # Check Sentinel for early crash
+            recent_logs = SentinelRegistry.get_latest_errors()
+            if recent_logs:
+                # If we see errors in the first 30s, abort early
+                raise RuntimeError(f"Build crashed during startup: {recent_logs[0].raw_message}")
+
             # Quick check if server is responsive on the port
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
                 if s.connect_ex(('localhost', self.port)) == 0:
@@ -53,8 +61,8 @@ class DemoAgent:
             
         raise TimeoutError(f"Vite dev server failed to start on port {self.port} within {timeout}s")
 
-    def capture_screenshot(self, route: str, output_path: str) -> Path:
-        """Navigate to a route and take a high-def screenshot."""
+    def capture_screenshot(self, route: str, output_path: str) -> DemoDiagnostic:
+        """Navigate to a route and take a high-def screenshot with diagnostics."""
         if not self.port:
             raise RuntimeError("Server not started. Call start_dev_server() first.")
             
@@ -64,40 +72,66 @@ class DemoAgent:
         
         print(f"📸 Capturing screenshot of {url}...")
         
+        console_logs = []
+        page_errors = []
+        
         with sync_playwright() as p:
             browser = p.chromium.launch()
             page = browser.new_page(viewport={'width': 1280, 'height': 800})
-            page.goto(url, wait_until="networkidle")
-            # Wait for any potential animations
-            time.sleep(1)
-            page.screenshot(path=str(output_file), full_page=True)
+            
+            # Attach listeners
+            page.on("console", lambda msg: console_logs.append(msg.text))
+            page.on("pageerror", lambda exc: page_errors.append(str(exc)))
+            
+            try:
+                page.goto(url, wait_until="networkidle")
+                # Wait for any potential animations
+                time.sleep(1)
+                
+                # Check for "Blank Screen" (simple body check)
+                root_handle = page.locator("div#root")
+                is_blank = False
+                if root_handle.count() > 0:
+                    bbox = root_handle.bounding_box()
+                    if bbox and bbox['height'] == 0:
+                        is_blank = True
+                
+                page.screenshot(path=str(output_file), full_page=True)
+                
+            except Exception as e:
+                page_errors.append(f"Navigation failed: {str(e)}")
+                is_blank = True
+            
             browser.close()
             
-        return output_file
+        return {
+            "screenshot": output_file,
+            "console_logs": console_logs,
+            "page_errors": page_errors,
+            "is_blank": is_blank
+        }
 
     def stop_dev_server(self):
-        """Cleanly shut down the dev server."""
-        if self.process:
-            print(f"🛑 Stopping dev server on port {self.port}...")
-            try:
-                # Kill the entire process group
-                os.killpg(os.getpgid(self.process.pid), signal.SIGTERM)
-                self.process.wait(timeout=5)
-            except Exception as e:
-                print(f"⚠️ Error stopping process: {e}")
-                self.process.kill()
-            self.process = None
-            self.port = None
+        """Cleanly shut down the dev server via Sentinel."""
+        print(f"🛑 Stopping Sentinel monitor...")
+        SentinelRegistry.stop_monitoring()
+        self.port = None
 
-def verify_epic_ui(project_path: str, route: str, epic_id: str) -> Path:
+def verify_epic_ui(project_path: str, route: str, epic_id: str) -> Dict:
     """Helper function for the Orchestrator to verify an epic visually."""
     demo = DemoAgent(project_path)
     screenshot_path = Path(project_path) / ".antigravity" / "screenshots" / f"{epic_id}_live.png"
     
+    diagnostic = {}
     try:
         demo.start_dev_server()
-        demo.capture_screenshot(route, str(screenshot_path))
+        diagnostic = demo.capture_screenshot(route, str(screenshot_path))
+    except Exception as e:
+        diagnostic = {
+            "error": str(e),
+            "screenshot": None
+        }
     finally:
         demo.stop_dev_server()
         
-    return screenshot_path
+    return diagnostic
