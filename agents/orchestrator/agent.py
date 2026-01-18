@@ -16,6 +16,8 @@ from agents.component_design import run_component_design_agent
 from agents.code_generator import run_code_generator_agent
 from tools.drafting import generate_preview_html
 from core.state_manager import StateManager
+from agents.autonomous.sentinel import SentinelRegistry
+from agents.autonomous.surgeon.patcher import SurgicalPatcher
 
 
 async def run_text_to_prototype(
@@ -311,51 +313,65 @@ async def _execute_modular_loop(
         
         generated_files.extend(epic_output.generated_files)
         
-        # Phase 3: Visual Verification (Epic Gate)
+        # Phase 3: Visual Verification (Epic Gate) - Now with D1 & D2 Integration by Sentinel
         if not skip_epic_validation:
-            print(f"👁️  Phase Gate: Entering Visual Verification for '{epic.name}'...")
-            # Ensure node_modules exists for visual verification
+            print(f"👁️  Phase Gate (D2): Entering Visual Verification for '{epic.name}'...")
+            
+            # Ensure dependencies installed
             if not (project_dir / "node_modules").exists():
                 print("📦 Initializing project dependencies (first-time setup)...")
                 import subprocess
                 subprocess.run(["npm", "install"], cwd=str(project_dir), capture_output=True)
             
             from tools.demo_agent import verify_epic_ui
-            # Use suggested test route or default to root
             test_route = epic.test_route if epic.test_route else "/"
             
-            try:
-                screenshot_path = verify_epic_ui(
-                    project_path=str(project_dir.absolute()),
-                    route=test_route,
-                    epic_id=epic.id
-                )
-                print(f"✅ Screenshot captured: {screenshot_path}")
+            # --- D1: Sentinel Build Monitor ---
+            # The verify_epic_ui tool now internally uses Sentinel
+            # If the build crashes, it catches it.
+            diagnostic = verify_epic_ui(
+                project_path=str(project_dir.absolute()),
+                route=test_route,
+                epic_id=epic.id
+            )
+            
+            # Check for Sentinel-reported crashes
+            if diagnostic.get("error"):
+                print(f"🛑 D1 Sentinel Alert: Build failed for {epic.name}")
+                print(f"   Error: {diagnostic['error']}")
+                
+                # --- D3: Surgical Self-Healing ---
+                # Naive Healer: Check for missing imports
+                if "ReferenceError" in str(diagnostic['error']):
+                     # Simple regex to find what's missing
+                     # e.g., "ReferenceError: Button is not defined"
+                     pass # TODO: Connect ErrorClassifier + SurgicalPatcher here
+                
+                choice = input("Build crashed. (r)etry manual fix, (s)kip: ").lower()
+                if choice == 's':
+                    print("⏩ Skipping verification.")
+            else:
+                # Success path
+                screenshot_path = diagnostic.get("screenshot")
+                if screenshot_path:
+                    print(f"✅ Screenshot captured: {screenshot_path}")
 
-                # Track TTFV (Time to First Visual)
-                import time
-                if i == 0 and start_time and not first_visual_time:
-                    first_visual_time = time.time() - start_time
-                    print(f"⏱️  TTFV: {first_visual_time:.2f}s (Time to First Visual)")
-                
-                # In a real app, this would show the image and wait for click.
-                # For CLI, we inform the user and ask for confirmation.
-                print(f"\nReview the live capture of '{epic.name}' at:")
-                print(f"📁 {screenshot_path.absolute()}")
-                
-                choice = input(f"Does the '{epic.name}' epic look correct? (y)es, (r)efine, (s)kip: ").lower()
-                
-                if choice == 'r':
-                    feedback = input("What needs to be fixed? ")
-                    print(f"🔄 Refining epic {epic.name}...")
-                    # Logic to refine and rebuild this specific epic would go here
-                    # For now, we continue to keep the loop simple for Phase 3 prototype
-                    pass
-                elif choice == 's':
-                    print("⏩ Skipping verification for this epic.")
-            except Exception as e:
-                print(f"⚠️  Visual verification failed: {e}")
-                print("Proceeding without screenshot.")
+                    # Track TTFV
+                    import time
+                    if i == 0 and start_time and not first_visual_time:
+                        first_visual_time = time.time() - start_time
+                        print(f"⏱️  TTFV: {first_visual_time:.2f}s (Time to First Visual)")
+                    
+                    print(f"\nReview the live capture of '{epic.name}' at:")
+                    print(f"📁 {screenshot_path.absolute()}")
+                    
+                    choice = input(f"Does the '{epic.name}' epic look correct? (y)es, (r)efine, (s)kip: ").lower()
+                    if choice == 'r':
+                        feedback = input("What needs to be fixed? ")
+                        print(f"🔄 Refining epic {epic.name}... (Not implemented in this demo)")
+                        pass
+                else:
+                    print("⚠️  No screenshot returned (Blank output?)")
         else:
             print(f"⏩ Passing Epic Gate for '{epic.name}' (Validation Bypassed).")
 
@@ -372,6 +388,9 @@ async def _execute_modular_loop(
     fixed_files = fixer.fix_all_files()
     if fixed_files:
         print(f"🩹 Healed {len(fixed_files)} files with broken imports.")
+
+    # Stop any lingering Sentinels
+    SentinelRegistry.stop_monitoring()
 
     return ProjectOutput(
         project_path=str(project_dir.absolute()),
