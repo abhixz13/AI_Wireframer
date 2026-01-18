@@ -251,10 +251,18 @@ async def _execute_modular_loop(
 ) -> ProjectOutput:
     """The core execution loop for modular synthesis, shared by new and resume flows."""
     from .privacy_bridge import PrivacyBridge
+    import time
+    from .telemetry import TelemetryWriter # NEW
     bridge = PrivacyBridge(manager)
     project_dir = manager.project_path
     
     generated_files = ["MODULAR_SPEC.md", ".antigravity/state.json"]
+    
+    # 0. Initialize Telemetry (Phase E)
+    # Target the separate UI project's public folder
+    ui_public_path = Path("output/antigravity-ui/public")
+    telemetry = TelemetryWriter(ui_public_path)
+    telemetry.log_event("SYSTEM", f"Starting build for {manager.project_path.name}")
     
     # Filter epics
     if target_epic_id:
@@ -326,6 +334,9 @@ async def _execute_modular_loop(
             from tools.demo_agent import verify_epic_ui
             test_route = epic.test_route if epic.test_route else "/"
             
+            # Build Attempt
+            telemetry.record_build(crashed=False) # Assume success initially
+            
             # --- D1: Sentinel Build Monitor ---
             # The verify_epic_ui tool now internally uses Sentinel
             # If the build crashes, it catches it.
@@ -338,7 +349,8 @@ async def _execute_modular_loop(
             # Check for Sentinel-reported crashes
             if diagnostic.get("error"):
                 print(f"🛑 D1 Sentinel Alert: Build failed for {epic.name}")
-                print(f"   Error: {diagnostic['error']}")
+                telemetry.record_build(crashed=True) # Correction: it crashed
+                telemetry.log_event("CRASH", str(diagnostic['error'])[:100]) # Log short error
                 
                 # --- D3: Surgical Self-Healing ---
                 # Check for "ReferenceError: X is not defined"
@@ -349,7 +361,7 @@ async def _execute_modular_loop(
                 
                 if match:
                     missing_symbol = match.group(1)
-                    print(f"🚑 Auto-Healer: {missing_symbol} is missing. Attempting surgical patch...")
+                    telemetry.log_event("DIAGNOSIS", f"Missing symbol detected: {missing_symbol}")
                     
                     # Heuristic: 90% of missing symbols are Lucide icons in our stack
                     # We can try to import it from 'lucide-react'
@@ -373,17 +385,22 @@ async def _execute_modular_loop(
                     
                     if success:
                         print(f"✅ Surgically injected '{patch_stmt}' into {target_file.name}")
+                        telemetry.log_event("SURGERY", f"Injected '{patch_stmt}' into {target_file.name}")
                         print("🔄 Retrying verification...")
                         # Recursive retry (Single depth to avoid infinite loops)
                         # In production, use a proper Retry Policy decorator
                         retry_diag = verify_epic_ui(str(project_dir.absolute()), test_route, epic.id)
                         if not retry_diag.get("error"):
                             print("🎉 Auto-Healing SUCCESS! Build recovered.")
+                            telemetry.record_heal(success=True)
+                            telemetry.log_event("HEALED", "Build recovered after surgery.")
                             diagnostic = retry_diag # Overwrite the failure with success
                         else:
                             print("⚠️ Auto-Heal failed. Error persists.")
+                            telemetry.log_event("FAIL", "Surgery applied but build still failed.")
                     else:
                         print("⚠️ Patch failed (Import might already exist).")
+                        telemetry.log_event("FAIL", "Surgery failed (duplicate or write error).")
                 
                 if diagnostic.get("error"):
                     # Only ask user if Auto-Heal failed
