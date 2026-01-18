@@ -341,15 +341,57 @@ async def _execute_modular_loop(
                 print(f"   Error: {diagnostic['error']}")
                 
                 # --- D3: Surgical Self-Healing ---
-                # Naive Healer: Check for missing imports
-                if "ReferenceError" in str(diagnostic['error']):
-                     # Simple regex to find what's missing
-                     # e.g., "ReferenceError: Button is not defined"
-                     pass # TODO: Connect ErrorClassifier + SurgicalPatcher here
+                # Check for "ReferenceError: X is not defined"
+                # This is the most common Hallucination in GenAI code.
+                import re
+                error_msg = str(diagnostic['error'])
+                match = re.search(r"ReferenceError: (\w+) is not defined", error_msg)
                 
-                choice = input("Build crashed. (r)etry manual fix, (s)kip: ").lower()
-                if choice == 's':
-                    print("⏩ Skipping verification.")
+                if match:
+                    missing_symbol = match.group(1)
+                    print(f"🚑 Auto-Healer: {missing_symbol} is missing. Attempting surgical patch...")
+                    
+                    # Heuristic: 90% of missing symbols are Lucide icons in our stack
+                    # We can try to import it from 'lucide-react'
+                    # In a real system, we'd use a Vector DB or AST analysis to find the true source.
+                    # For this Prototype, we assume it's a UI icon or component.
+                    
+                    target_file = project_dir / "src" / "App.tsx" # Simplification: fix App.tsx first
+                    # Find the likely file that crashed - Sentinel logs usually have the stack trace
+                    # For MVP, we check the active epic files
+                    for file_path_str in epic.files:
+                        fpath = project_dir / file_path_str
+                        if fpath.exists() and missing_symbol in fpath.read_text():
+                           target_file = fpath
+                           break
+                    
+                    # Apply the patch
+                    # We assume it's an icon for now as that's the #1 error
+                    patch_stmt = f"import {{ {missing_symbol} }} from 'lucide-react';" 
+                    
+                    success = SurgicalPatcher.add_import(target_file, patch_stmt)
+                    
+                    if success:
+                        print(f"✅ Surgically injected '{patch_stmt}' into {target_file.name}")
+                        print("🔄 Retrying verification...")
+                        # Recursive retry (Single depth to avoid infinite loops)
+                        # In production, use a proper Retry Policy decorator
+                        retry_diag = verify_epic_ui(str(project_dir.absolute()), test_route, epic.id)
+                        if not retry_diag.get("error"):
+                            print("🎉 Auto-Healing SUCCESS! Build recovered.")
+                            diagnostic = retry_diag # Overwrite the failure with success
+                        else:
+                            print("⚠️ Auto-Heal failed. Error persists.")
+                    else:
+                        print("⚠️ Patch failed (Import might already exist).")
+                
+                if diagnostic.get("error"):
+                    # Only ask user if Auto-Heal failed
+                    choice = input("Build crashed and Auto-Heal failed. (r)etry manual fix, (s)kip: ").lower()
+                    if choice == 's':
+                        print("⏩ Skipping verification.")
+                    elif choice == 'r':
+                        input("Press Enter after you manually fix the code...")
             else:
                 # Success path
                 screenshot_path = diagnostic.get("screenshot")
