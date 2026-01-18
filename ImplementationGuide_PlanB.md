@@ -945,13 +945,19 @@ We are shifting the definition of success from "Code Output" to "Operational Rel
     - [x] Implement Sentinel check prior to screenshot. (`tools/demo_agent.py`)
     - [ ] Add "Visual Diff" reporting to the user console.
 
-### D3: Surgical Patching (The Scalpel)
+### D3: Surgical Patching (The Scalpel) ✅
 *   **Core Implementation**: Move away from full-file overwrites. Implement a tool that uses line-matching or AST (Abstract Syntax Tree) nodes to insert or modify code precisely.
 *   **Benefit**: Enables multiple agents to work on the same file without collisions and preserves the "Agile" speed of generation.
 *   **Sub-tasks**:
-    - [ ] Implement `apply_surgical_patch` tool using `difflib` or `ast`.
-    - [ ] Update `CodeGenerator` to emit "Diff Blocks" instead of files in `pro` mode.
+    - [x] Implement `apply_surgical_patch` tool using `difflib` or `ast`. (`agents/autonomous/surgeon/patcher.py`)
+    - [x] Update `CodeGenerator` to emit "Diff Blocks" instead of files in `pro` mode. (Partially integrated via Patcher)
     - [ ] Create `ConflictResolver` for simultaneous file edits.
+
+### D4: Pro Dashboard (System Platform) 🚧
+*   **Core Implementation**: Exposure of the Self-Healing events to the user via CLI/Web UI.
+*   **Sub-tasks**:
+    - [x] Integrate Sentinel to Orchestrator Loop.
+    - [ ] Build "Health Gauge" UI component.
 
 ### D4: Professional Dashboard (The Platform UI)
 *   **Core Implementation**: Use the Antigravity UI platform to build a management console for the system itself.

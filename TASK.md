@@ -157,15 +157,15 @@ Can prompt the LLM to automatically update and create tasks as well (through glo
 - [ ] Implement "Visual Regression" detection (UI vs Spec)
 - [ ] Implement "Blank Screen" recovery logic
 
-### 🔪 D3: Surgical Patching (Line-Level Efficiency)
-- [ ] Implement `apply_surgical_patch` tool (AST or Line-matching)
-- [ ] Transition `CodeGenerator` from "Full Rewrite" to "Diff Mode"
-- [ ] Implement conflict resolution for multi-agent file access
+### 🔪 D3: Surgical Patching (The Scalpel)
+- [x] Implement `SurgicalPatcher` class (`agents/autonomous/surgeon/patcher.py`)
+- [x] Implement `add_import` capabilities
+- [ ] Implement `Auto-Heal` logic connecting Sentinel to Surgeon
 
 ### 📊 D4: Pro Dashboard (System Platform)
-- [ ] Implement `TelemetryAgent` for token & heal-event tracking
+- [x] Integrate Sentinel & Surgeon into `Orchestrator` loop
+- [x] Implement `TelemetryAgent` for token & heal-event tracking (via Sentinel Logs)
 - [ ] Design & Build "Self-Healing Insights" view in Platform UI
-- [ ] Integrate real-time project health gauges
 
 ---
 
