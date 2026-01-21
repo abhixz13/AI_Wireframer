@@ -1,12 +1,14 @@
-"""Orchestrator Agent - Coordinates all agents in the pipeline."""
 import os
+import sys
+import signal
 from pathlib import Path
 from typing import Dict, Any, Optional
 from core.models import ProjectOutput, ProjectPlan, RouteSpec, ComponentHierarchy, EpicStatus
 from .tools import (
-    detect_input_type, 
-    validate_screenshot_path, 
-    generate_project_name, 
+    detect_input_type,
+    load_input_content,
+    validate_screenshot_path,
+    generate_project_name,
     refine_project_plan
 )
 
@@ -19,12 +21,18 @@ from core.state_manager import StateManager
 from agents.autonomous.sentinel import SentinelRegistry
 from agents.autonomous.surgeon.patcher import SurgicalPatcher
 
+from agents.validation import PlanValidator, PlanPatcher
+from agents.planning.tools import extract_prompt_metadata
+from .telemetry import TelemetryWriter # NEW
+
 
 async def run_text_to_prototype(
     description: str,
     skip_preview: bool = False,
     use_plan_c: bool = False,
-    skip_epic_validation: bool = False
+    skip_epic_validation: bool = False,
+    output_dir: str = "output",
+    telemetry: Optional[TelemetryWriter] = None # NEW
 ) -> ProjectOutput:
     """Execute text-to-prototype pipeline.
 
@@ -37,18 +45,36 @@ async def run_text_to_prototype(
     """
     # Step 1: Planning
     project_plan = await run_planning_agent(description)
-    
+
+    # Step 1.7: Validate-Then-Patch (Phase 1.7 integration)
+    project_plan = await _validate_and_patch_plan(project_plan, description)
+
     # Step 2: Interactive Preview & Refinement (Optional)
     if not skip_preview:
         project_plan = await _interactive_refinement(project_plan)
 
     # NEW: Plan C Modular Path
     if use_plan_c:
-        return await _run_modular_synthesis(description, project_plan, skip_epic_validation=skip_epic_validation)
+        return await _run_modular_synthesis(
+            description, 
+            project_plan, 
+            skip_epic_validation=skip_epic_validation,
+            output_dir=output_dir,
+            telemetry=telemetry
+        )
 
     # Step 3: Code Generation (Plan A/B)
-    project_output = await run_code_generator_agent(project_plan, frozen_files=None)
-    return project_output
+    try:
+        if telemetry: telemetry.set_active_agent("Code Generator Agent")
+        project_output = await run_code_generator_agent(
+            project_plan, 
+            frozen_files=None, 
+            output_dir=output_dir,
+            telemetry=telemetry
+        )
+        return project_output
+    finally:
+        if telemetry: telemetry.stop()
 
 
 async def run_screenshot_to_prototype(
@@ -56,7 +82,9 @@ async def run_screenshot_to_prototype(
     context: str = "",
     skip_preview: bool = False,
     use_plan_c: bool = False,
-    skip_epic_validation: bool = False
+    skip_epic_validation: bool = False,
+    output_dir: str = "output",
+    telemetry: Optional[TelemetryWriter] = None # NEW
 ) -> ProjectOutput:
     """Execute screenshot-to-prototype pipeline (Unified Pipeline)."""
     is_valid, error_msg = validate_screenshot_path(screenshot_path)
@@ -73,7 +101,9 @@ async def run_screenshot_to_prototype(
             description=context if context else "Follow the provided screenshot.",
             base_plan=None, # _run_modular_synthesis will regenerate via run_modular_planning_agent
             skip_epic_validation=skip_epic_validation,
-            visual_reference=wireframe_spec.model_dump_json()
+            visual_reference=wireframe_spec.model_dump_json(),
+            output_dir=output_dir,
+            telemetry=telemetry # NEW
         )
 
     # Step 2 (Plan A/B): Planning - Synthesize user prompt with visual reference
@@ -82,13 +112,26 @@ async def run_screenshot_to_prototype(
         visual_reference=wireframe_spec
     )
 
+    # Step 2.7: Validate-Then-Patch (Phase 1.7 integration)
+    full_description = context if context else "Follow the provided screenshot layout and style."
+    project_plan = await _validate_and_patch_plan(project_plan, full_description)
+
     # Step 3: Interactive Preview & Refinement (Optional)
     if not skip_preview:
         project_plan = await _interactive_refinement(project_plan)
 
     # Step 4: Code Generation
-    project_output = await run_code_generator_agent(project_plan, frozen_files=None)
-    return project_output
+    try:
+        if telemetry: telemetry.set_active_agent("Code Generator Agent")
+        project_output = await run_code_generator_agent(
+            project_plan, 
+            frozen_files=None, 
+            output_dir=output_dir,
+            telemetry=telemetry
+        )
+        return project_output
+    finally:
+        if telemetry: telemetry.stop()
 
 
 async def _interactive_refinement(
@@ -134,39 +177,69 @@ async def _interactive_refinement(
 
 
 async def run_orchestrator(
-    input_value: str, 
+    input_value: str,
     context: str = "",
     skip_preview: bool = False,
     use_plan_c: bool = False,
-    skip_epic_validation: bool = False
+    skip_epic_validation: bool = False,
+    output_dir: str = "output"
 ) -> Dict[str, Any]:
     """Main orchestrator entry point.
 
     Args:
-        input_value: Text or screenshot path
+        input_value: Text or screenshot path (can be .md or .txt file)
         context: Optional context
         skip_preview: If True, skip the interactive refinement loop
 
     Returns:
         Dict with project info
     """
+    # Load file content if input is a .md or .txt file
+    actual_input = load_input_content(input_value)
+
     input_type = detect_input_type(input_value)
 
-    if input_type == "screenshot":
-        project_output = await run_screenshot_to_prototype(
-            input_value, 
-            context, 
-            skip_preview=skip_preview,
-            use_plan_c=use_plan_c,
-            skip_epic_validation=skip_epic_validation
-        )
-    else:
-        project_output = await run_text_to_prototype(
-            input_value, 
-            skip_preview=skip_preview,
-            use_plan_c=use_plan_c,
-            skip_epic_validation=skip_epic_validation
-        )
+    # Phase 0: Initialize Telemetry (Phase E)
+    ui_public_path = Path("output/antigravity-ui/public")
+    telemetry = TelemetryWriter(ui_public_path)
+
+    # Register signal handlers for clean exit
+    def handle_interrupt(sig, frame):
+        if telemetry:
+            telemetry.log_event("SYSTEM", "Process interrupted (SIGINT/SIGTERM)")
+            telemetry.stop()
+        sys.exit(0)
+
+    signal.signal(signal.SIGINT, handle_interrupt)
+    signal.signal(signal.SIGTERM, handle_interrupt)
+
+    telemetry.log_event("SYSTEM", f"Starting build workflow for {input_type}")
+
+    try:
+        if input_type == "screenshot":
+            project_output = await run_screenshot_to_prototype(
+                input_value,
+                context,
+                skip_preview=skip_preview,
+                use_plan_c=use_plan_c,
+                skip_epic_validation=skip_epic_validation,
+                output_dir=output_dir,
+                telemetry=telemetry
+            )
+        else:
+            project_output = await run_text_to_prototype(
+                actual_input,
+                skip_preview=skip_preview,
+                use_plan_c=use_plan_c,
+                skip_epic_validation=skip_epic_validation,
+                output_dir=output_dir,
+                telemetry=telemetry
+            )
+    except Exception as e:
+        if telemetry: telemetry.log_event("CRASH", f"Orchestrator error: {str(e)}")
+        raise e
+    finally:
+        if telemetry: telemetry.stop()
 
     return {
         "project_path": project_output.project_path,
@@ -183,7 +256,9 @@ async def _run_modular_synthesis(
     description: str, 
     base_plan: Optional[ProjectPlan] = None,
     skip_epic_validation: bool = False,
-    visual_reference: Optional[str] = None
+    visual_reference: Optional[str] = None,
+    output_dir: str = "output",
+    telemetry: Optional[TelemetryWriter] = None # NEW
 ) -> ProjectOutput:
     """Internal loop for Plan C modular builds."""
     import time
@@ -195,12 +270,17 @@ async def _run_modular_synthesis(
     modular_plan = await run_modular_planning_agent(description, visual_reference=visual_reference)
     
     # 2. State Initialization
+    # FORCE KEBAB-CASE for directory naming to avoid split-brain issues
+    import re
+    def to_kebab(s): return re.sub(r'[\s_]+', '-', s.lower()).strip('-')
+    
+    project_name = to_kebab(modular_plan.plan.project_name)
     # Use the plan's project name to ensure consistency with scaffolding
-    project_dir = Path(f"output/{modular_plan.plan.project_name}")
+    project_dir = Path(output_dir) / project_name
     project_dir.mkdir(parents=True, exist_ok=True)
     
     manager = StateManager(project_dir)
-    state = manager.initialize(modular_plan.plan.project_name, base_plan=modular_plan.plan)
+    state = manager.initialize(project_name, base_plan=modular_plan.plan)
     
     for epic in modular_plan.epics:
         manager.add_epic(epic)
@@ -220,7 +300,14 @@ async def _run_modular_synthesis(
             f.write(f"- **Dependencies:** {', '.join(epic.dependencies) if epic.dependencies else 'None'}\n\n")
 
     # 3. Epic Build Loop
-    return await _execute_modular_loop(manager, modular_plan.plan, skip_epic_validation, start_time=start_time)
+    return await _execute_modular_loop(
+        manager, 
+        modular_plan.plan, 
+        skip_epic_validation, 
+        start_time=start_time,
+        output_dir=output_dir,
+        telemetry=telemetry # NEW
+    )
 
 
 async def resume_modular_synthesis(
@@ -247,7 +334,9 @@ async def _execute_modular_loop(
     base_plan: ProjectPlan,
     skip_epic_validation: bool = False,
     target_epic_id: Optional[str] = None,
-    start_time: float = None
+    start_time: float = None,
+    output_dir: str = "output",
+    telemetry: Optional[TelemetryWriter] = None # NEW
 ) -> ProjectOutput:
     """The core execution loop for modular synthesis, shared by new and resume flows."""
     from .privacy_bridge import PrivacyBridge
@@ -260,8 +349,10 @@ async def _execute_modular_loop(
     
     # 0. Initialize Telemetry (Phase E)
     # Target the separate UI project's public folder
-    ui_public_path = Path("output/antigravity-ui/public")
-    telemetry = TelemetryWriter(ui_public_path)
+    if not telemetry:
+        ui_public_path = Path("output/antigravity-ui/public")
+        telemetry = TelemetryWriter(ui_public_path)
+    
     telemetry.log_event("SYSTEM", f"Starting build for {manager.project_path.name}")
     
     # Filter epics
@@ -317,7 +408,13 @@ async def _execute_modular_loop(
         
         # We pass the full plan but restrict the agent via the system prompt (frozen_files)
         # This is where Phase 2 (Immutable Operations) happens.
-        epic_output = await run_code_generator_agent(base_plan, frozen_files=frozen_files)
+        if telemetry: telemetry.set_active_agent("Code Generator Agent")
+        epic_output = await run_code_generator_agent(
+            base_plan, 
+            frozen_files=frozen_files,
+            output_dir=output_dir,
+            telemetry=telemetry
+        )
         
         generated_files.extend(epic_output.generated_files)
         
@@ -353,54 +450,68 @@ async def _execute_modular_loop(
                 telemetry.log_event("CRASH", str(diagnostic['error'])[:100]) # Log short error
                 
                 # --- D3: Surgical Self-Healing ---
-                # Check for "ReferenceError: X is not defined"
-                # This is the most common Hallucination in GenAI code.
                 import re
                 error_msg = str(diagnostic['error'])
-                match = re.search(r"ReferenceError: (\w+) is not defined", error_msg)
                 
-                if match:
-                    missing_symbol = match.group(1)
-                    telemetry.log_event("DIAGNOSIS", f"Missing symbol detected: {missing_symbol}")
-                    
-                    # Heuristic: 90% of missing symbols are Lucide icons in our stack
-                    # We can try to import it from 'lucide-react'
-                    # In a real system, we'd use a Vector DB or AST analysis to find the true source.
-                    # For this Prototype, we assume it's a UI icon or component.
-                    
-                    target_file = project_dir / "src" / "App.tsx" # Simplification: fix App.tsx first
-                    # Find the likely file that crashed - Sentinel logs usually have the stack trace
-                    # For MVP, we check the active epic files
-                    for file_path_str in epic.files:
-                        fpath = project_dir / file_path_str
-                        if fpath.exists() and missing_symbol in fpath.read_text():
-                           target_file = fpath
-                           break
-                    
-                    # Apply the patch
-                    # We assume it's an icon for now as that's the #1 error
+                # Case 1: ReferenceError (Missing Symbol)
+                ref_match = re.search(r"ReferenceError: (\w+) is not defined", error_msg)
+                
+                # Case 2: Redeclaration Error (Duplicate Import)
+                redecl_match = re.search(r"Identifier ['\"](\w+)['\"] has already been declared", error_msg)
+                
+                # Case 3: Resolver Error (Broken Import Path)
+                resolve_match = re.search(r"Failed to resolve import ['\"](.+?)['\"] from ['\"](.+?)['\"]", error_msg)
+                
+                success = False
+                if ref_match:
+                    missing_symbol = ref_match.group(1)
+                    telemetry.log_event("DIAGNOSIS", f"Missing symbol: {missing_symbol}")
+                    target_file = project_dir / "src" / "App.tsx" 
                     patch_stmt = f"import {{ {missing_symbol} }} from 'lucide-react';" 
-                    
                     success = SurgicalPatcher.add_import(target_file, patch_stmt)
+                    if success: telemetry.log_event("SURGERY", f"Injected {missing_symbol}")
+                
+                elif redecl_match:
+                    duplicate_id = redecl_match.group(1)
+                    telemetry.log_event("DIAGNOSIS", f"Duplicate ID: {duplicate_id}")
+                    # Usually breaks App.tsx in our scaffold
+                    target_file = project_dir / "src" / "App.tsx"
+                    success = SurgicalPatcher.remove_duplicate_import(target_file, duplicate_id)
+                    if success: telemetry.log_event("SURGERY", f"Removed duplicate {duplicate_id}")
+                
+                elif resolve_match:
+                    invalid_import = resolve_match.group(1)
+                    failing_file = resolve_match.group(2)
+                    telemetry.log_event("DIAGNOSIS", f"Broken path: {invalid_import}")
                     
-                    if success:
-                        print(f"✅ Surgically injected '{patch_stmt}' into {target_file.name}")
-                        telemetry.log_event("SURGERY", f"Injected '{patch_stmt}' into {target_file.name}")
-                        print("🔄 Retrying verification...")
-                        # Recursive retry (Single depth to avoid infinite loops)
-                        # In production, use a proper Retry Policy decorator
-                        retry_diag = verify_epic_ui(str(project_dir.absolute()), test_route, epic.id)
-                        if not retry_diag.get("error"):
-                            print("🎉 Auto-Healing SUCCESS! Build recovered.")
-                            telemetry.record_heal(success=True)
-                            telemetry.log_event("HEALED", "Build recovered after surgery.")
-                            diagnostic = retry_diag # Overwrite the failure with success
+                    target_file = project_dir / failing_file
+                    success = SurgicalPatcher.relocate_import(target_file, invalid_import, project_dir)
+                    if success: telemetry.log_event("SURGERY", f"Relocated {invalid_import}")
+
+                if success:
+                    print("🔄 Retrying verification...")
+                    retry_diag = verify_epic_ui(str(project_dir.absolute()), test_route, epic.id)
+                    if not retry_diag.get("error"):
+                        # Verify screenshot shows actual content (not blank screen)
+                        screenshot_path = retry_diag.get("screenshot")
+                        is_blank = False
+                        if screenshot_path:
+                            screenshot_size = os.path.getsize(screenshot_path) if os.path.exists(screenshot_path) else 0
+                            # Blank screens typically produce tiny screenshots (<5KB)
+                            is_blank = screenshot_size < 5000
+
+                        if is_blank:
+                            print("⚠️  Build stable but UI appears blank (screenshot < 5KB)")
+                            telemetry.log_event("HEAL_INCOMPLETE", "Surgery fixed errors but UI is blank")
+                            telemetry.record_heal(success=False)
                         else:
-                            print("⚠️ Auto-Heal failed. Error persists.")
-                            telemetry.log_event("FAIL", "Surgery applied but build still failed.")
+                            print("🎉 Auto-Healing SUCCESS!")
+                            telemetry.record_heal(success=True)
+                            diagnostic = retry_diag
                     else:
-                        print("⚠️ Patch failed (Import might already exist).")
-                        telemetry.log_event("FAIL", "Surgery failed (duplicate or write error).")
+                        telemetry.log_event("FAIL", "Surgery failed to fix the build.")
+                else:
+                    telemetry.log_event("FAIL", "No surgery available for this error.")
                 
                 if diagnostic.get("error"):
                     # Only ask user if Auto-Heal failed
@@ -451,11 +562,85 @@ async def _execute_modular_loop(
     # Stop any lingering Sentinels
     SentinelRegistry.stop_monitoring()
 
+    if telemetry:
+        telemetry.log_event("SYSTEM_COMPLETE", f"Prototype successfully generated for {manager.project_path.name}")
+        telemetry.set_active_agent("IDLE")
+        telemetry.clear_active_tool()
+
     return ProjectOutput(
         project_path=str(project_dir.absolute()),
         generated_files=list(set(generated_files)),
         dependencies=base_plan.dependencies
     )
+
+
+async def _validate_and_patch_plan(
+    plan: ProjectPlan,
+    original_prompt: str,
+) -> ProjectPlan:
+    """Phase 1.7: Validate-Then-Patch integration.
+
+    Validates the generated plan using hybrid heuristics + LLM checks.
+    If validation fails, applies surgical patches to fix issues.
+
+    Args:
+        plan: Generated ProjectPlan from Planning Agent
+        original_prompt: User's original description
+
+    Returns:
+        Validated and potentially patched ProjectPlan
+    """
+    # Get API key from environment
+    api_key = os.getenv("ANTHROPIC_API_KEY")
+    if not api_key:
+        print("⚠️  ANTHROPIC_API_KEY not set, skipping Phase 1.7 validation")
+        return plan
+
+    # Initialize validator and patcher
+    validator = PlanValidator(api_key=api_key)
+    patcher = PlanPatcher(api_key=api_key)
+
+    # Extract metadata for heuristic validation
+    metadata = extract_prompt_metadata(original_prompt)
+
+    print("🔍 Phase 1.7: Validating plan quality...")
+
+    # Run validation
+    report = await validator.validate(plan, original_prompt, metadata)
+
+    print(f"   Heuristic Score: {report.heuristic_score:.2f}")
+    print(f"   Semantic Score: {report.semantic_score:.2f}")
+    print(f"   Final Score: {report.score:.2f} (threshold: 0.90)")
+    print(f"   Cost: ${report.cost_usd:.4f}")
+
+    if report.passed:
+        print("✅ Plan validation passed!")
+        return plan
+
+    # Validation failed - show issues
+    print(f"⚠️  Plan validation failed with {len(report.issues)} issue(s):")
+    for i, issue in enumerate(report.issues[:3], 1):  # Show first 3 issues
+        print(f"   {i}. [{issue.severity.upper()}] {issue.description}")
+
+    if len(report.issues) > 3:
+        print(f"   ... and {len(report.issues) - 3} more")
+
+    print("\n🔧 Applying surgical patches...")
+
+    # Apply patches
+    patch_result = await patcher.patch(plan, report, original_prompt)
+
+    if patch_result.success:
+        print(f"✅ Plan patched successfully!")
+        print(f"   Applied {len(patch_result.applied_fixes)} fix(es):")
+        for fix in patch_result.applied_fixes[:3]:
+            print(f"   - {fix}")
+        print(f"   Cost: ${patch_result.cost_usd:.4f}")
+        return patch_result.patched_plan
+    else:
+        print(f"⚠️  Patching failed: {patch_result.error_message}")
+        print("   Continuing with original plan...")
+        return plan
 
 
 __all__ = ["run_orchestrator", "run_text_to_prototype", "run_screenshot_to_prototype", "resume_modular_synthesis"]

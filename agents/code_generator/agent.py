@@ -5,7 +5,7 @@ React applications with proper routing, components, and TypeScript configuration
 """
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.models.openai import OpenAIModel
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Any
 
 from core.models import ProjectPlan, ProjectOutput, RouteSpec
 from core.design_helper import get_design_system_context
@@ -28,18 +28,26 @@ code_generator_agent = Agent(
 
 
 @code_generator_agent.tool
-def generate_vite_config(ctx: RunContext[dict], project_name: str, routes: List[dict]) -> dict:
+def generate_vite_config(ctx: RunContext[dict], project_name: str, routes: List[dict], output_dir: str = "output") -> dict:
     """Generate complete Vite project scaffolding.
 
     Args:
         ctx: PydanticAI run context
         project_name: Kebab-case project name
         routes: List of route specifications
+        output_dir: Base directory for the project
 
     Returns:
         Dict with project_path and generated_files
     """
-    result = scaffold_vite_project(project_name, routes)
+    if ctx.deps and "telemetry" in ctx.deps:
+        ctx.deps["telemetry"].set_active_tool("generate_vite_config", project_name)
+        
+    result = scaffold_vite_project(project_name, routes, output_dir=output_dir)
+    
+    if ctx.deps and "telemetry" in ctx.deps:
+        ctx.deps["telemetry"].clear_active_tool()
+        
     return result
 
 
@@ -67,7 +75,10 @@ def generate_component_file(
     Returns:
         Path to created component file
     """
-    return generate_component(
+    if ctx.deps and "telemetry" in ctx.deps:
+        ctx.deps["telemetry"].set_active_tool("generate_component_file", component_name)
+        
+    res = generate_component(
         component_name=component_name,
         component_type=component_type,
         props=props if props else None,
@@ -75,6 +86,11 @@ def generate_component_file(
         project_path=project_path,
         custom_jsx=custom_jsx,
     )
+    
+    if ctx.deps and "telemetry" in ctx.deps:
+        ctx.deps["telemetry"].clear_active_tool()
+        
+    return res
 
 
 @code_generator_agent.tool
@@ -99,13 +115,21 @@ def generate_page_file(
     Returns:
         Path to created page file
     """
-    return generate_page(
+    if ctx.deps and "telemetry" in ctx.deps:
+        ctx.deps["telemetry"].set_active_tool("generate_page_file", page_name)
+    
+    res = generate_page(
         page_name=page_name,
         components=components,
         project_path=project_path,
         container_classes=container_classes,
         custom_jsx=custom_jsx,
     )
+    
+    if ctx.deps and "telemetry" in ctx.deps:
+        ctx.deps["telemetry"].clear_active_tool()
+        
+    return res
 
 
 @code_generator_agent.tool
@@ -125,7 +149,14 @@ def generate_app_router(
         Path to created App.tsx file
     """
     from .tools import generate_app_tsx
-    return generate_app_tsx(routes, project_path)
+    print(f"🔍 DEBUG: generate_app_router called with {len(routes)} routes")
+    try:
+        res = generate_app_tsx(routes, project_path)
+        print(f"✅ DEBUG: generate_app_router created {res}")
+        return res
+    except Exception as e:
+        print(f"❌ DEBUG: generate_app_router failed: {e}")
+        raise e
 
 
 @code_generator_agent.tool
@@ -158,7 +189,9 @@ def generate_layout_file(
 
 async def run_code_generator_agent(
     project_plan: ProjectPlan,
-    frozen_files: List[str] = None
+    frozen_files: List[str] = None,
+    output_dir: str = "output",
+    telemetry: Optional[Any] = None
 ) -> ProjectOutput:
     """Run the Code Generator Agent on a ProjectPlan.
 
@@ -201,6 +234,9 @@ Routes (for your reference):
 Routes Data (use this for the generate_vite_config tool):
 {json.dumps(routes_data, indent=2)}
 
+Output Directory (use this for the generate_vite_config tool):
+{output_dir}
+
 Components Hierarchy:
 - Layouts: {', '.join(project_plan.components.layouts)}
 - Pages: {', '.join([p.get('name', 'Unknown') for p in project_plan.components.pages])}
@@ -209,6 +245,9 @@ Components Hierarchy:
 - Atoms: {', '.join(project_plan.components.atoms)}
 
 Global Contexts: {', '.join(project_plan.global_contexts) if project_plan.global_contexts else 'None'}
+
+Component Implementation Details (use these to generate detailed custom_jsx for each component):
+{project_plan.reasoning_summary}
 """
 
     if frozen_files:
@@ -222,7 +261,8 @@ Global Contexts: {', '.join(project_plan.global_contexts) if project_plan.global
 
     prompt += "\n\nPlease use the available tools to generate the complete project structure following the execution order specified in your system prompt.\n"
 
-    result = await code_generator_agent.run(prompt)
+    deps = {"telemetry": telemetry} if telemetry else {}
+    result = await code_generator_agent.run(prompt, deps=deps)
     return result.output
 
 

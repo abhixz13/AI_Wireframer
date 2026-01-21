@@ -28,6 +28,8 @@ class SentinelConfig(BaseModel):
         "SYNTAX_ERROR": r"SyntaxError: (.+?)",
         "TS_ERROR": r"error TS(\d+): (.+?)",
         "TAILWIND_ERROR": r"Tailwind CSS: (.+?)",
+        "REDECLARATION_ERROR": r"Identifier ['\"](.+?)['\"] has already been declared",
+        "RESOLVER_ERROR": r"Failed to resolve import ['\"](.+?)['\"] from ['\"](.+?)['\"]",
     }
 
 class DevServerMonitor:

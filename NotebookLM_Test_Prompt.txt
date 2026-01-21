@@ -1,0 +1,55 @@
+# Test Prompt: NotebookLM-style Research Assistant
+
+## Core Objective
+Create a high-fidelity wireframe for a research-focused AI application ("Antigravity Notes") that mimics the layout and capabilities of Google NotebookLM. The interface should emphasize source-grounded interaction and clean typography.
+
+## UI Layout Requirements
+
+### 1. Left Sidebar (Source Management)
+- **Title**: "Sources" with a count indicator.
+- **Action**: "Add Source" button (primary icon button).
+- **List**: A list of uploaded documents (PDFs, URLs, Text).
+- **States**: Each source should have a checkbox for selection and an icon indicating file type.
+- **Selection**: Ability to toggle all sources or individual ones.
+
+### 2. Header (Navigation & Identity)
+- **Left**: Breadcrumb: "My Notebooks / Physics Research".
+- **Right**: 
+  - "Share" button (ghost variant).
+  - "Notebook Guide" button (solid variant) - toggles a right panel or modal overlay.
+  - User profile avatar.
+
+### 3. Main Chat Area (Interaction)
+- **Empty State**: 
+  - Centered heading: "What would you like to know about these sources?"
+  - Suggestion chips: "Summarize selected sources", "Create a glossary", "Draft a study guide", "Suggested questions...".
+- **Chat History**: 
+  - User messages (simple text).
+  - AI responses: Multi-paragraph markdown text with tiny numerical citations (e.g., [1], [2]).
+  - **Citations**: On hover, these citations should show a tooltip with a snippet from the source.
+- **Input Field**: A prominent, centered input bar fixed at the bottom with a paperclip icon (upload) and a send arrow.
+
+### 4. Notebook Guide (Dashboard View)
+- When toggled, show a panel/view containing:
+  - **Summary**: A high-level auto-generated summary of all selected sources.
+  - **Key Topics**: A cloud or list of extracted keywords.
+  - **Audio Overview**: A dedicated card with a "Generate" button and a play/pause waveform visualization (mocked).
+
+## User Workflow
+
+### Workflow 1: Source Grounding
+1. **Upload**: User clicks "Add Source" and uploads two PDF research papers.
+2. **Analysis**: The system shows a "Processing..." state on the source cards.
+3. **Synthesis**: Once processed, the "Notebook Guide" auto-opens to show a summary of the new knowledge base.
+
+### Workflow 2: Contextual Chat
+1. **Selection**: User toggles the checkbox for *only* Paper A.
+2. **Query**: User types: "What is the main methodology used here?"
+3. **Response**: AI generates a response using only Paper A context, with citations appearing as [1].
+4. **Deep Dive**: User clicks Citation [1], which highlights the specific paragraph in Source A in a popup.
+
+### Workflow 3: Content Creation
+1. **Selection**: User selects both Paper A and Paper B.
+2. **Action**: User clicks the "Create a study guide" suggestion chip.
+3. **Result**: The chat scrolls to a new, long-form response formatted as a structured Study Guide.
+4. **Export**: User clicks the "Share" button to export the study guide as a shared link.

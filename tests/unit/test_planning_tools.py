@@ -21,6 +21,7 @@ spec.loader.exec_module(tools)
 
 detect_required_contexts = tools.detect_required_contexts
 extract_page_keywords = tools.extract_page_keywords
+extract_screen_sequences = tools.extract_screen_sequences
 infer_navigation_type = tools.infer_navigation_type
 suggest_atomic_components = tools.suggest_atomic_components
 suggest_layout_types = tools.suggest_layout_types
@@ -173,3 +174,317 @@ class TestSuggestLayoutTypes:
         assert result["/login"] == "AuthLayout"
         assert result["/dashboard"] == "MainLayout"
         assert result["/admin/users"] == "AdminLayout"
+
+
+class TestExtractScreenSequences:
+    """Tests for extract_screen_sequences function."""
+
+    def test_detect_three_screens(self):
+        """Should detect three numbered screen specifications."""
+        description = """
+        Screen 1 Specifications: The Dashboard
+        Main dashboard content here
+
+        Screen 2 Specifications: Timeline View
+        Timeline content here
+
+        Screen 3 Specifications: Approval Modal
+        Modal content here
+        """
+        result = extract_screen_sequences(description)
+        assert len(result) == 3
+        assert result[0]["screen_num"] == 1
+        assert result[1]["screen_num"] == 2
+        assert result[2]["screen_num"] == 3
+
+    def test_extract_screen_names(self):
+        """Should extract screen names correctly."""
+        description = """
+        Screen 1: Risk Alert Dashboard
+        Content here
+
+        Screen 2: The Reasoning View
+        More content
+        """
+        result = extract_screen_sequences(description)
+        assert "Risk Alert Dashboard" in result[0]["name"]
+        assert "Reasoning View" in result[1]["name"]
+
+    def test_extract_ui_keywords(self):
+        """Should extract UI component keywords from screen content."""
+        description = """
+        Screen 1: Dashboard with timeline and modal
+        Shows a banner with alert button and navigation sidebar
+        """
+        result = extract_screen_sequences(description)
+        keywords = result[0]["keywords"]
+        assert "dashboard" in keywords
+        assert "timeline" in keywords
+        assert "modal" in keywords
+        assert "banner" in keywords
+        assert "alert" in keywords
+        assert "button" in keywords
+        assert "navigation" in keywords
+        assert "sidebar" in keywords
+
+    def test_extract_stock_tickers(self):
+        """Should extract stock ticker symbols from content."""
+        description = """
+        Screen 1: Portfolio Dashboard
+        Holdings: NVDA Stock, BTC Crypto, SOL Crypto
+        """
+        result = extract_screen_sequences(description)
+        data = result[0]["data_points"]
+        assert "NVDA" in data
+        assert "BTC" in data
+        assert "SOL" in data
+
+    def test_extract_dollar_amounts(self):
+        """Should extract dollar amounts from content."""
+        description = """
+        Screen 1: Financial Summary
+        Total Portfolio Value: $124,500
+        Estimated Fees: $12.50
+        Tax Event: +$145.00
+        """
+        result = extract_screen_sequences(description)
+        data = result[0]["data_points"]
+        assert "$124,500" in data or "$124" in data  # Regex may vary
+        assert "$12.50" in data or "$12" in data
+        assert "$145.00" in data or "$145" in data
+
+    def test_extract_percentages(self):
+        """Should extract percentage values from content."""
+        description = """
+        Screen 1: Performance Metrics
+        NVDA showing +4% today
+        Tech sector exposure: 42%
+        Deviation: +7%
+        """
+        result = extract_screen_sequences(description)
+        data = result[0]["data_points"]
+        assert "4%" in data
+        assert "42%" in data
+        assert "7%" in data
+
+    def test_no_screens_returns_empty(self):
+        """Should return empty list when no screen patterns found."""
+        description = "Build a dashboard with authentication and settings"
+        result = extract_screen_sequences(description)
+        assert len(result) == 0
+
+    def test_page_pattern_alternative(self):
+        """Should detect 'Page N:' as alternative to 'Screen N:'."""
+        description = """
+        Page 1: Home
+        Content here
+
+        Page 2: About
+        More content
+        """
+        result = extract_screen_sequences(description)
+        assert len(result) == 2
+        assert result[0]["screen_num"] == 1
+        assert result[1]["screen_num"] == 2
+
+    def test_screens_sorted_by_number(self):
+        """Should return screens sorted by screen number."""
+        description = """
+        Screen 3: Third
+        Screen 1: First
+        Screen 2: Second
+        """
+        result = extract_screen_sequences(description)
+        assert result[0]["screen_num"] == 1
+        assert result[1]["screen_num"] == 2
+        assert result[2]["screen_num"] == 3
+
+    def test_filter_common_words_from_tickers(self):
+        """Should not treat common words as stock tickers."""
+        description = """
+        Screen 1: Dashboard
+        THE user can view FOR their holdings WITH real-time data
+        """
+        result = extract_screen_sequences(description)
+        data = result[0]["data_points"]
+        assert "THE" not in data
+        assert "FOR" not in data
+        assert "WITH" not in data
+
+    def test_real_world_investment_tracker(self):
+        """Should handle the actual Agentic Investment Tracker prompt."""
+        description = """
+        Screen 1 Specifications: The Dashboard & Risk Alert
+        Total Portfolio Value: $124,500
+        NVDA Stock (showing +4% today)
+        BTC Crypto (showing -1% today)
+        Risk Agent Alert: Portfolio Drift Detected
+        Tech sector exposure exceeds your 35% limit
+
+        Screen 2 Specifications: The Reasoning View (Vertical Timeline)
+        Agent Logic Report with timeline
+        Current tech exposure: 42%. Deviation: +7%
+
+        Screen 3 Specifications: The Approval Modal & Tax Impact
+        SELL: 15 Units NVDA @ Market Price
+        Est. Capital Gains Tax Event: +$145.00
+        Portfolio Health After Trade: 98% Aligned
+        """
+        result = extract_screen_sequences(description)
+
+        # Should detect 3 screens
+        assert len(result) == 3
+
+        # Screen 1 data
+        screen1_data = result[0]["data_points"]
+        assert "NVDA" in screen1_data
+        assert "BTC" in screen1_data
+        assert "$124,500" in screen1_data or "$124" in screen1_data
+        assert "4%" in screen1_data
+        assert "35%" in screen1_data
+
+        # Screen 1 keywords
+        screen1_kw = result[0]["keywords"]
+        assert "dashboard" in screen1_kw
+        assert "alert" in screen1_kw
+
+        # Screen 2 data
+        screen2_data = result[1]["data_points"]
+        assert "42%" in screen2_data
+        assert "7%" in screen2_data
+
+        # Screen 2 keywords
+        screen2_kw = result[1]["keywords"]
+        assert "timeline" in screen2_kw
+
+        # Screen 3 data
+        screen3_data = result[2]["data_points"]
+        assert "NVDA" in screen3_data
+        assert "$145.00" in screen3_data or "$145" in screen3_data
+        assert "98%" in screen3_data
+
+        # Screen 3 keywords
+        screen3_kw = result[2]["keywords"]
+        assert "modal" in screen3_kw
+
+
+def test_extract_screen_sequences_markdown_heading_pattern():
+    """Test detection of markdown heading pattern (### 1. Component Name)."""
+    description = """
+# Test Application
+
+## UI Layout Requirements
+
+### 1. Left Sidebar (Source Management)
+- Add Source button
+- List of documents
+- Checkboxes for selection
+
+### 2. Header (Navigation & Identity)
+- Breadcrumb navigation
+- Share button
+- User avatar
+
+### 3. Main Chat Area
+- Chat messages
+- Input field at bottom
+"""
+
+    result = extract_screen_sequences(description)
+
+    # Should detect 3 components
+    assert len(result) == 3
+
+    # Check component 1
+    assert result[0]["screen_num"] == 1
+    assert "Left Sidebar" in result[0]["name"]
+    assert "sidebar" in result[0]["keywords"]
+    assert "button" in result[0]["keywords"]
+
+    # Check component 2
+    assert result[1]["screen_num"] == 2
+    assert "Header" in result[1]["name"]
+    assert "header" in result[1]["keywords"]
+    assert "navigation" in result[1]["keywords"]
+
+    # Check component 3
+    assert result[2]["screen_num"] == 3
+    assert "Main Chat Area" in result[2]["name"]
+
+
+def test_extract_screen_sequences_notebooklm_pattern():
+    """Test detection with actual NotebookLM prompt structure."""
+    description = """
+## UI Layout Requirements
+
+### 1. Left Sidebar (Source Management)
+- **Title**: "Sources" with a count indicator.
+- **Action**: "Add Source" button (primary icon button).
+- **List**: A list of uploaded documents (PDFs, URLs, Text).
+
+### 2. Header (Navigation & Identity)
+- **Left**: Breadcrumb: "My Notebooks / Physics Research".
+- **Right**: Share button, Notebook Guide button, User profile avatar.
+
+### 3. Main Chat Area (Interaction)
+- **Empty State**: Centered heading with suggestion chips.
+- **Chat History**: User messages and AI responses with citations.
+- **Input Field**: Prominent input bar with paperclip icon.
+
+### 4. Notebook Guide (Dashboard View)
+- **Summary**: Auto-generated summary of sources.
+- **Key Topics**: Cloud or list of extracted keywords.
+- **Audio Overview**: Card with play/pause waveform.
+"""
+
+    result = extract_screen_sequences(description)
+
+    # Should detect 4 components
+    assert len(result) == 4
+
+    # Component 1: Source Management
+    assert result[0]["screen_num"] == 1
+    assert "Left Sidebar" in result[0]["name"] or "Source Management" in result[0]["name"]
+    assert "sidebar" in result[0]["keywords"]
+
+    # Component 2: Header
+    assert result[1]["screen_num"] == 2
+    assert "Header" in result[1]["name"]
+    assert "navigation" in result[1]["keywords"] or "header" in result[1]["keywords"]
+
+    # Component 3: Chat Area
+    assert result[2]["screen_num"] == 3
+    assert "Chat" in result[2]["name"] or "Main" in result[2]["name"]
+
+    # Component 4: Notebook Guide
+    assert result[3]["screen_num"] == 4
+    assert "Guide" in result[3]["name"] or "Dashboard" in result[3]["name"]
+
+
+def test_extract_screen_sequences_simple_numbered_list():
+    """Test detection of simple numbered list (1. Component, 2. Component)."""
+    description = """
+Build a dashboard with:
+
+1. Left Sidebar with navigation menu
+2. Main Dashboard showing analytics charts
+3. Top Header with user profile
+4. Footer with copyright info
+"""
+
+    result = extract_screen_sequences(description)
+
+    # Should detect 4 components
+    assert len(result) == 4
+
+    assert result[0]["screen_num"] == 1
+    assert "Sidebar" in result[0]["name"]
+
+    assert result[1]["screen_num"] == 2
+    assert "Dashboard" in result[1]["name"]
+
+    assert result[2]["screen_num"] == 3
+    assert "Header" in result[2]["name"]
+
+    assert result[3]["screen_num"] == 4
+    assert "Footer" in result[3]["name"]

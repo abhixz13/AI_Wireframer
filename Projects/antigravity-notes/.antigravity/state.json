@@ -1,0 +1,167 @@
+{
+  "project_name": "antigravity-notes",
+  "version": "1.0.0",
+  "current_epic_id": "EPIC_01",
+  "epics": [
+    {
+      "id": "EPIC_01",
+      "name": "Source Management Sidebar (Screen 1)",
+      "description": "A sidebar for managing sources including options to add sources, list files with selection checkboxes, and state indicators for uploaded documents.",
+      "status": "active",
+      "files": [
+        "src/pages/SourceManagementPage.tsx",
+        "src/components/organisms/SourceList.tsx",
+        "src/components/molecules/ActionButton.tsx",
+        "src/components/atoms/Checkbox.tsx"
+      ],
+      "dependencies": [],
+      "test_route": "/sources"
+    },
+    {
+      "id": "EPIC_02",
+      "name": "Navigation Header (Screen 2)",
+      "description": "A header for navigation featuring breadcrumbs, user actions like sharing and toggling the notebook guide, and displaying a user profile avatar.",
+      "status": "pending",
+      "files": [
+        "src/components/organisms/Header.tsx",
+        "src/components/molecules/Breadcrumb.tsx",
+        "src/components/molecules/ActionButton.tsx",
+        "src/components/atoms/Avatar.tsx"
+      ],
+      "dependencies": [],
+      "test_route": "/"
+    },
+    {
+      "id": "EPIC_03",
+      "name": "Main Chat Area (Screen 3)",
+      "description": "The main interaction zone where users can query the AI, see generated responses, and manage their chat history with embedded citation tooltips.",
+      "status": "pending",
+      "files": [
+        "src/pages/MainChatPage.tsx",
+        "src/components/organisms/ChatHistory.tsx",
+        "src/components/molecules/SuggestionChip.tsx",
+        "src/components/molecules/CitationTooltip.tsx",
+        "src/components/atoms/InputField.tsx"
+      ],
+      "dependencies": [
+        "EPIC_01"
+      ],
+      "test_route": "/chat"
+    },
+    {
+      "id": "EPIC_04",
+      "name": "Notebook Guide Panel (Screen 4)",
+      "description": "A dashboard view that displays a summary of selected sources with key topics and an audio overview generation feature.",
+      "status": "pending",
+      "files": [
+        "src/pages/NotebookGuidePage.tsx",
+        "src/components/organisms/NotebookSummary.tsx",
+        "src/components/organisms/KeyTopics.tsx",
+        "src/components/organisms/AudioOverview.tsx",
+        "src/components/molecules/ActionButton.tsx"
+      ],
+      "dependencies": [],
+      "test_route": "/guide"
+    }
+  ],
+  "base_plan": {
+    "reasoning_summary": "The application is divided into four crucial screens that provide distinct functionalities tailored for research documentation and interaction. Each screen serves a unique purpose, enhancing the user experience in managing sources and enabling AI interactions. The layout adheres to Antigravity's design system, ensuring aesthetic consistency and usability.",
+    "project_name": "Antigravity Notes",
+    "routes": [
+      {
+        "path": "/",
+        "component": "MainLayout",
+        "layout": "MainLayout",
+        "requires_auth": false
+      },
+      {
+        "path": "/sources",
+        "component": "SourceManagementSidebar",
+        "layout": "MainLayout",
+        "requires_auth": false
+      },
+      {
+        "path": "/chat",
+        "component": "MainChatArea",
+        "layout": "MainLayout",
+        "requires_auth": false
+      },
+      {
+        "path": "/guide",
+        "component": "NotebookGuide",
+        "layout": "MainLayout",
+        "requires_auth": false
+      }
+    ],
+    "components": {
+      "layouts": [
+        "MainLayout"
+      ],
+      "pages": [
+        {
+          "name": "SourceManagementPage",
+          "route": "/sources",
+          "components": [
+            "LeftSidebar"
+          ]
+        },
+        {
+          "name": "MainChatPage",
+          "route": "/chat",
+          "components": [
+            "MainChatArea"
+          ]
+        },
+        {
+          "name": "NotebookGuidePage",
+          "route": "/guide",
+          "components": [
+            "NotebookGuide"
+          ]
+        }
+      ],
+      "organisms": [
+        "SourceList",
+        "ChatHistory",
+        "InputField",
+        "NotebookSummary",
+        "KeyTopics",
+        "AudioOverview"
+      ],
+      "molecules": [
+        "ActionButton",
+        "Breadcrumb",
+        "SuggestionChip",
+        "CitationTooltip"
+      ],
+      "atoms": [
+        "Checkbox",
+        "Avatar"
+      ]
+    },
+    "global_contexts": [],
+    "theme": {
+      "primary_color": "blue-600",
+      "secondary_color": "gray-600",
+      "background_color": "white",
+      "text_color": "gray-900",
+      "border_radius": "rounded-lg",
+      "font_family": "Inter, system-ui, sans-serif",
+      "spacing_unit": "4",
+      "dark_mode": false,
+      "style_preset": "standard",
+      "color_mode": "full-color",
+      "platform_target": "web-desktop",
+      "device_orientation": "adaptive"
+    },
+    "pages": [],
+    "routing_config": {},
+    "dependencies": [
+      "react",
+      "react-router-dom",
+      "tailwindcss",
+      "lucide-react"
+    ]
+  },
+  "metadata": {}
+}

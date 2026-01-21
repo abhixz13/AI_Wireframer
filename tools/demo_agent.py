@@ -44,17 +44,16 @@ class DemoAgent:
         timeout = 30 # seconds
         
         while time.time() - start_time < timeout:
-            # Check Sentinel for early crash
-            recent_logs = SentinelRegistry.get_latest_errors()
-            if recent_logs:
-                # If we see errors in the first 30s, abort early
-                raise RuntimeError(f"Build crashed during startup: {recent_logs[0].raw_message}")
+            # Check Sentinel for early crash - only FATAL ones or parsed errors
+            recent_errors = [e for e in SentinelRegistry.get_latest_errors() if e.parsed_error]
+            if recent_errors:
+                raise RuntimeError(f"Build crashed with parsed error: {recent_errors[0].parsed_error['type']}")
 
-            # Quick check if server is responsive on the port
+            # Use 127.0.0.1 explicitly to avoid IPv6 localhost resolution issues
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                if s.connect_ex(('localhost', self.port)) == 0:
-                    print(f"✅ Dev server is up at http://localhost:{self.port}")
-                    # Give it a tiny bit more time to finish hydration
+                s.settimeout(1.0)
+                if s.connect_ex(('127.0.0.1', self.port)) == 0:
+                    print(f"✅ Dev server is up at http://127.0.0.1:{self.port}")
                     time.sleep(2)
                     return self.port
             time.sleep(1)
@@ -96,6 +95,17 @@ class DemoAgent:
                     if bbox and bbox['height'] == 0:
                         is_blank = True
                 
+                # NEW: Sentinel Placeholder Detection
+                # Find elements with data-sentinel="placeholder"
+                placeholders = page.locator("[data-sentinel='placeholder']")
+                placeholder_count = placeholders.count()
+                if placeholder_count > 0:
+                    print(f"🛑 D1 Sentinel Alert: {placeholder_count} empty component placeholders detected!")
+                    # Simulate a ReferenceError to trigger the Surgeon's repair loop
+                    # We pick the first one's parent text or id as a hint
+                    page_errors.append("ReferenceError: FunctionalJSX is not defined (Placeholder detected)")
+                    is_blank = True
+
                 page.screenshot(path=str(output_file), full_page=True)
                 
             except Exception as e:

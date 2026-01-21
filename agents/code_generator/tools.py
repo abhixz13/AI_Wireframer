@@ -19,7 +19,7 @@ def create_project_directory(project_name: str, output_dir: str = "output") -> s
     Returns:
         Absolute path to created project directory
     """
-    # Get absolute path to output directory
+    # Resolve the output_dir to handle relative paths like "Projects"
     base_path = Path(output_dir).resolve()
     project_path = base_path / project_name
 
@@ -28,6 +28,9 @@ def create_project_directory(project_name: str, output_dir: str = "output") -> s
         project_path,
         project_path / "src",
         project_path / "src" / "components",
+        project_path / "src" / "components" / "atoms",
+        project_path / "src" / "components" / "molecules",
+        project_path / "src" / "components" / "organisms",
         project_path / "src" / "pages",
         project_path / "src" / "layouts",
         project_path / "src" / "contexts",
@@ -186,24 +189,44 @@ def generate_app_tsx(routes: List[Dict[str, str]], project_path: str) -> str:
     Returns:
         Path to created App.tsx file
     """
-    # Generate imports
-    imports = []
-    routes_jsx = []
+    print(f"🔍 DEBUG: generate_app_tsx received routes: {routes}")
+    imports_map = {} # identifier -> import statement
+    layout_groups = {}
 
     for route in routes:
         component = route.get('component', 'Home')
         path = route.get('path', '/')
         layout = route.get('layout')
 
-        # Heuristic: If component name ends in Layout or the layout field is the same as component, check layouts folder
-        if component.endswith('Layout') or component == layout:
-            imports.append(f"import {component} from './layouts/{component}'")
+        if layout:
+            if layout not in layout_groups:
+                layout_groups[layout] = []
+            layout_groups[layout].append((path, component))
+            imports_map[layout] = f"import {layout} from './layouts/{layout}'"
         else:
-            imports.append(f"import {component} from './pages/{component}'")
+            if None not in layout_groups:
+                layout_groups[None] = []
+            layout_groups[None].append((path, component))
 
-        routes_jsx.append(f'      <Route path="{path}" element={{<{component} />}} />')
+        # Only import from pages if the identifier isn't already used (e.g. by a layout)
+        if component not in imports_map:
+            imports_map[component] = f"import {component} from './pages/{component}'"
 
-    imports_str = '\n'.join(imports)
+    imports_str = '\n'.join(sorted(list(imports_map.values())))
+    
+    routes_jsx = []
+    
+    # Process layout groups
+    for layout, routes_list in layout_groups.items():
+        if layout:
+            routes_jsx.append(f'      <Route element={{<{layout} />}}>')
+            for path, component in routes_list:
+                routes_jsx.append(f'        <Route path="{path}" element={{<{component} />}} />')
+            routes_jsx.append('      </Route>')
+        else:
+            for path, component in routes_list:
+                routes_jsx.append(f'      <Route path="{path}" element={{<{component} />}} />')
+
     routes_str = '\n'.join(routes_jsx)
 
     content = f"""import {{ Routes, Route }} from 'react-router-dom'
@@ -265,13 +288,31 @@ def generate_component(
     type_annotation = f"<{component_name}Props>" if has_props else ""
 
     if custom_jsx:
-        body_content = custom_jsx
+        # Check if custom_jsx is already a full file (contains imports or component definitions)
+        if "import " in custom_jsx or "export default" in custom_jsx or f"const {component_name}" in custom_jsx:
+            content = custom_jsx
+        else:
+            body_content = custom_jsx
+            # Auto-detect needed imports based on JSX content
+            additional_imports = ""
+            if "<Link " in body_content or "<Link>" in body_content:
+                additional_imports = "import { Link } from 'react-router-dom'\n"
+
+            content = f"""import React from 'react'
+{additional_imports}
+{props_interface}const {component_name}: React.FC{type_annotation} = ({component_params}) => {{
+  return (
+{body_content}
+  )
+}}
+
+export default {component_name}
+"""
     else:
-        body_content = f"""    <div className="{classes}">
+        body_content = f"""    <div className="{classes}" data-sentinel="placeholder">
       {{/* Component placeholder */}}
     </div>"""
-
-    content = f"""import React from 'react'
+        content = f"""import React from 'react'
 
 {props_interface}const {component_name}: React.FC{type_annotation} = ({component_params}) => {{
   return (
@@ -283,7 +324,10 @@ export default {component_name}
 """
 
     # Determine output directory based on type
-    subdir = "components"  # Default for atoms/molecules/organisms
+    if component_type in ["atom", "molecule", "organism"]:
+        subdir = f"components/{component_type}s"
+    else:
+        subdir = "components"
 
     output_path = Path(project_path) / "src" / subdir / f"{component_name}.tsx"
     output_path.write_text(content)
@@ -312,21 +356,49 @@ def generate_page(
     # Generate imports
     imports = []
     components_jsx = []
-
     for component in components:
-        imports.append(f"import {component} from '../components/{component}'")
+        # Check atomic subdirectories
+        component_path = ""
+        for subdir in ["atoms", "molecules", "organisms"]:
+            if (Path(project_path) / "src" / "components" / subdir / f"{component}.tsx").exists():
+                component_path = f"../components/{subdir}/{component}"
+                break
+        
+        if not component_path:
+            component_path = f"../components/{component}"
+            
+        imports.append(f"import {component} from '{component_path}'")
         components_jsx.append(f"      <{component} />")
 
     imports_str = '\n'.join(imports) if imports else ""
-    
+
     if custom_jsx:
-        components_str = custom_jsx
+        # Check if custom_jsx is already a full file
+        if "import " in custom_jsx or "export default" in custom_jsx or f"const {page_name}" in custom_jsx:
+            content = custom_jsx
+        else:
+            components_str = custom_jsx
+            # Auto-detect needed imports based on JSX content
+            additional_imports = ""
+            if "<Link " in components_str or "<Link>" in components_str:
+                additional_imports = "\nimport { Link } from 'react-router-dom'"
+
+            content = f"""import React from 'react'
+{imports_str}{additional_imports}
+
+const {page_name}: React.FC = () => {{
+  return (
+{components_str}
+  )
+}}
+
+export default {page_name}
+"""
     else:
         components_str = f'    <div className="min-h-screen {container_classes}">\n'
         components_str += '\n'.join(components_jsx) if components_jsx else "      {/* Page content */}"
         components_str += '\n    </div>'
-
-    content = f"""import React from 'react'
+        content = f"""import React from 'react'
 {imports_str}
 
 const {page_name}: React.FC = () => {{
@@ -399,7 +471,7 @@ export default {layout_name}
     return str(output_path)
 
 
-def scaffold_vite_project(project_name: str, routes: List[Dict[str, str]]) -> Dict[str, any]:
+def scaffold_vite_project(project_name: str, routes: List[Dict[str, str]], output_dir: str = "output") -> Dict[str, any]:
     """Complete Vite project scaffolding.
 
     This is the main orchestration function that creates the entire project structure.
@@ -407,27 +479,34 @@ def scaffold_vite_project(project_name: str, routes: List[Dict[str, str]]) -> Di
     Args:
         project_name: Kebab-case project name
         routes: List of route specifications
+        output_dir: Base directory for the project
 
     Returns:
         Dict with 'project_path' and 'generated_files' keys
     """
+    print(f"🔍 DEBUG: scaffold_vite_project started for {project_name}")
     # Create project directory
-    project_path = create_project_directory(project_name)
+    project_path = create_project_directory(project_name, output_dir=output_dir)
+    print(f"🔍 DEBUG: project_path: {project_path}")
 
     generated_files = []
 
     # Generate configuration files
+    print("🔍 DEBUG: generating config files...")
     generated_files.append(generate_package_json(project_name, project_path))
     generated_files.extend(copy_static_config_files(project_path))
 
     # Generate HTML and entry files
+    print("🔍 DEBUG: generating html and entry files...")
     generated_files.append(generate_index_html(project_name, project_path))
     generated_files.append(generate_main_tsx(project_path))
     generated_files.append(generate_index_css(project_path))
 
     # Generate App.tsx with routing
+    print(f"🔍 DEBUG: generating app router with {len(routes)} routes...")
     generated_files.append(generate_app_tsx(routes, project_path))
 
+    print(f"✅ DEBUG: scaffold_vite_project complete for {project_name}")
     return {
         "project_path": project_path,
         "generated_files": generated_files,

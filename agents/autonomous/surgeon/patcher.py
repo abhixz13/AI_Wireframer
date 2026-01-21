@@ -75,6 +75,75 @@ class SurgicalPatcher:
         return True
 
     @staticmethod
+    def remove_duplicate_import(file_path: Path, identifier: str) -> bool:
+        """
+        Removes redundant import declarations for a specific identifier.
+        Keeps the first occurrence (usually the layout or main component).
+        """
+        content = file_path.read_text()
+        lines = content.splitlines()
+        
+        found_first = False
+        new_lines = []
+        modified = False
+        
+        # Pattern to match import { ident } or import ident from
+        pattern = re.compile(rf"import\s+{{?\s*{identifier}\s*}}?\s+from")
+        
+        for line in lines:
+            if pattern.search(line):
+                if not found_first:
+                    found_first = True
+                    new_lines.append(line)
+                else:
+                    # Duplicate found!
+                    modified = True
+                    continue
+            else:
+                new_lines.append(line)
+        
+        if modified:
+            file_path.write_text("\n".join(new_lines))
+            return True
+        return False
+
+    @staticmethod
+    def relocate_import(file_path: Path, invalid_import: str, project_root: Path) -> bool:
+        """
+        Finds the correct path for a failing import and updates the file.
+        Example: if './pages/MainLayout' is wrong, searches for 'MainLayout.tsx'
+        and updates it to './layouts/MainLayout'.
+        """
+        import os
+        filename = Path(invalid_import).name
+        if not filename.endswith(".tsx") and not filename.endswith(".ts"):
+            filename += ".tsx" # Assume TSX for our stack
+            
+        target_path = None
+        # Search src directory for the file
+        for root, dirs, files in os.walk(project_root / "src"):
+            if filename in files:
+                target_path = Path(root) / filename
+                break
+        
+        if not target_path:
+            return False
+            
+        # Calculate new relative path
+        rel_path = os.path.relpath(target_path.parent, file_path.parent)
+        new_import_path = os.path.join(rel_path, target_path.stem)
+        if not new_import_path.startswith("."):
+            new_import_path = "./" + new_import_path
+            
+        content = file_path.read_text()
+        new_content = content.replace(invalid_import, new_import_path)
+        
+        if new_content != content:
+            file_path.write_text(new_content)
+            return True
+        return False
+
+    @staticmethod
     def apply_diff_patch(file_path: Path, search_block: str, replace_block: str) -> bool:
         """
         Naive text replacement for a specific block of code.

@@ -11,7 +11,6 @@ Key Features:
 """
 
 import os
-from typing import Optional
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.models.openai import OpenAIModel
 from core.models import ProjectPlan, WireframeSpec, ModularProjectPlan
@@ -21,6 +20,7 @@ from .prompts import PLANNING_SYSTEM_PROMPT, MODULAR_PLANNING_SYSTEM_PROMPT
 from .tools import (
     detect_required_contexts,
     extract_page_keywords,
+    extract_screen_sequences,
     infer_navigation_type,
     suggest_atomic_components,
 )
@@ -59,8 +59,14 @@ def analyze_page_complexity(ctx: RunContext[dict], description: str) -> dict:
     Returns:
         Dict with detected_pages, page_count, suggested_navigation, is_multi_page
     """
+    if ctx.deps and "telemetry" in ctx.deps:
+        ctx.deps["telemetry"].set_active_tool("analyze_page_complexity", description)
+    
     page_keywords = extract_page_keywords(description)
     nav_type = infer_navigation_type(len(page_keywords))
+
+    if ctx.deps and "telemetry" in ctx.deps:
+        ctx.deps["telemetry"].clear_active_tool()
 
     return {
         "detected_pages": page_keywords,
@@ -87,7 +93,15 @@ def suggest_global_state(ctx: RunContext[dict], description: str) -> list[str]:
     Returns:
         List of Context provider names
     """
-    return detect_required_contexts(description)
+    if ctx.deps and "telemetry" in ctx.deps:
+        ctx.deps["telemetry"].set_active_tool("suggest_global_state", description)
+        
+    res = detect_required_contexts(description)
+    
+    if ctx.deps and "telemetry" in ctx.deps:
+        ctx.deps["telemetry"].clear_active_tool()
+        
+    return res
 
 
 @planning_agent.tool
@@ -106,12 +120,69 @@ def breakdown_components(ctx: RunContext[dict], feature_list: str) -> dict:
     Returns:
         Dict with 'atoms', 'molecules', 'organisms' keys
     """
-    return suggest_atomic_components(feature_list)
+    if ctx.deps and "telemetry" in ctx.deps:
+        ctx.deps["telemetry"].set_active_tool("breakdown_components", feature_list)
+        
+    res = suggest_atomic_components(feature_list)
+    
+    if ctx.deps and "telemetry" in ctx.deps:
+        ctx.deps["telemetry"].clear_active_tool()
+    
+    return res
+
+
+@modular_planning_agent.tool
+def detect_screen_specifications(ctx: RunContext[dict], description: str) -> dict:
+    """Detect numbered screen specifications in the user prompt.
+
+    Use this tool FIRST before any decomposition to check if the user
+    provided a screen-first specification pattern.
+
+    This tool identifies patterns like:
+    - "Screen 1: Dashboard"
+    - "Screen 2: Timeline"
+    - "Page 1: Home", "Modal:", etc.
+    - "### 1. Component Name" (markdown headings)
+    - "1. Component Name" (numbered lists)
+
+    It extracts screen names, UI keywords, and data points (stock tickers,
+    dollar amounts, percentages) for each screen.
+
+    Args:
+        ctx: PydanticAI run context
+        description: User's natural language description
+
+    Returns:
+        Dict with:
+        - screen_count: int
+        - screens: List of {screen_num, name, keywords, data_points}
+        - is_screen_first: bool (True if screens detected)
+    """
+    print(f"\n🔍 DEBUG: detect_screen_specifications tool called!")
+    print(f"📄 DEBUG: Input description length: {len(description)} characters")
+
+    screens = extract_screen_sequences(description)
+
+    print(f"✅ DEBUG: Detected {len(screens)} screens/components")
+    if len(screens) > 0:
+        for i, screen in enumerate(screens[:3]):  # Show first 3
+            print(f"   Component {i+1}: {screen['name']}")
+
+    result = {
+        "screen_count": len(screens),
+        "screens": screens,
+        "is_screen_first": len(screens) > 0,
+    }
+
+    print(f"📊 DEBUG: Returning is_screen_first={result['is_screen_first']}")
+
+    return result
 
 
 async def run_planning_agent(
     user_description: str, 
-    visual_reference: Optional[WireframeSpec] = None
+    visual_reference: Optional[WireframeSpec] = None,
+    telemetry: Optional[Any] = None
 ) -> ProjectPlan:
     """Run the Planning Agent on a text description and optional visual reference.
     
@@ -125,14 +196,16 @@ async def run_planning_agent(
         prompt += "\n\nPlease synthesize the text request with the visual reference. The visual reference should guide the layout and styling, while the text request should define functionality and specific overrides."
     # Merge dynamic design system from core/DESIGN_SYSTEM.md
     prompt += get_design_system_context()
-
-    result = await planning_agent.run(prompt)
+    
+    deps = {"telemetry": telemetry} if telemetry else {}
+    result = await planning_agent.run(prompt, deps=deps)
     return result.output
 
 
 async def run_modular_planning_agent(
     user_description: str,
-    visual_reference: Optional[str] = None
+    visual_reference: Optional[str] = None,
+    telemetry: Optional[Any] = None
 ) -> ModularProjectPlan:
     """Run the planning agent with modular output (Plan C)."""
     context = user_description
@@ -140,8 +213,9 @@ async def run_modular_planning_agent(
         context = f"VISUAL REFERENCE SPEC:\n{visual_reference}\n\nUSER REQUEST:\n{user_description}"
     # Merge dynamic design system from core/DESIGN_SYSTEM.md
     context += get_design_system_context()
-        
-    result = await modular_planning_agent.run(context)
+    
+    deps = {"telemetry": telemetry} if telemetry else {}
+    result = await modular_planning_agent.run(context, deps=deps)
     return result.output
 
 

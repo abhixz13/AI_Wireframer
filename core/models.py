@@ -22,6 +22,9 @@ class ThemeTokens(BaseModel):
     1. Drafting Tool - To generate styled HTML previews
     2. Code Generator - To inject theme variables into Tailwind config
     3. Modification Agent - To enable natural language theme changes
+
+    Phase 1.7 Extensions:
+    4. PlanValidator - To validate visual constraints in planning phase
     """
 
     primary_color: str = Field(
@@ -57,10 +60,57 @@ class ThemeTokens(BaseModel):
         description="Whether to generate dark mode variants",
     )
 
+    # Phase 1.7: Visual Constraint Extensions
+    style_preset: Literal["standard", "wireframe", "high-fidelity", "blueprint"] = Field(
+        default="standard",
+        description="Visual fidelity level for generated UI",
+    )
+    color_mode: Literal["full-color", "grayscale", "monochrome"] = Field(
+        default="full-color",
+        description="Color palette constraint",
+    )
+    platform_target: Literal["web-desktop", "mobile-ios", "mobile-android", "tablet"] = Field(
+        default="web-desktop",
+        description="Target platform for responsive design",
+    )
+    device_orientation: Literal["portrait", "landscape", "adaptive"] = Field(
+        default="adaptive",
+        description="Preferred screen orientation",
+    )
+
 
 # ============================================================================
 # Planning Agent Models
 # ============================================================================
+
+
+class PromptMetadata(BaseModel):
+    """Structured extraction of user prompt characteristics.
+
+    Phase 1.7: Used by PlanValidator to perform zero-cost heuristic checks
+    before semantic validation.
+    """
+
+    num_screens: int = Field(
+        default=0,
+        description="Count of explicitly specified screens (Screen 1, Screen 2, etc.)",
+    )
+    data_point_count: int = Field(
+        default=0,
+        description="Count of specific data references (stock tickers, dollar amounts, etc.)",
+    )
+    component_keywords: List[str] = Field(
+        default_factory=list,
+        description="UI component keywords mentioned (timeline, slider, grid, etc.)",
+    )
+    requires_auth: bool = Field(
+        default=False,
+        description="Whether authentication/login is mentioned",
+    )
+    has_explicit_screens: bool = Field(
+        default=False,
+        description="True if prompt uses 'Screen N:' structure",
+    )
 
 
 class Page(BaseModel):

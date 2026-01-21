@@ -21,6 +21,32 @@ def detect_input_type(input_value: str) -> Literal["text", "screenshot"]:
     return "text"
 
 
+def load_input_content(input_value: str) -> str:
+    """Load content from file if input is a text file path, otherwise return as-is.
+
+    Args:
+        input_value: User input (can be text or file path)
+
+    Returns:
+        The actual content to use (file contents or original string)
+    """
+    path = Path(input_value)
+    text_extensions = {".md", ".txt"}
+
+    # Check if it has a text file extension
+    if path.suffix.lower() in text_extensions:
+        # Try to resolve relative to current working directory
+        if not path.is_absolute():
+            path = Path.cwd() / path
+
+        # If the file exists, read its contents
+        if path.exists():
+            return path.read_text(encoding="utf-8")
+
+    # Otherwise return the input as-is
+    return input_value
+
+
 def validate_screenshot_path(screenshot_path: str) -> Tuple[bool, str]:
     """Validate screenshot file.
 
@@ -125,20 +151,20 @@ refinement_agent = Agent(
 )
 
 async def refine_project_plan(
-    current_plan: ProjectPlan, 
+    current_plan: ProjectPlan,
     feedback: str,
     frozen_files: List[str] = None
 ) -> ProjectPlan:
     """Refine a ProjectPlan based on natural language feedback.
-    
-    This function uses an LLM to interpret the user's request and 
+
+    This function uses an LLM to interpret the user's request and
     intelligently update the ProjectPlan JSON.
-    
+
     Args:
         current_plan: The current state of the project plan
         feedback: Natural language instructions
         frozen_files: List of files that are READ_ONLY
-        
+
     Returns:
         Updated ProjectPlan
     """
@@ -147,16 +173,28 @@ async def refine_project_plan(
         f"Current Plan (JSON):\n{current_plan.model_dump_json(indent=2)}\n\n"
         f"User Feedback:\n{feedback}\n\n"
     )
-    
+
     if frozen_files:
         prompt += "### 🔒 FROZEN FILES (IMMUTABLE)\n"
         prompt += "The following files are already committed and should not be fundamentally changed:\n"
         for f in frozen_files:
             prompt += f"- {f}\n"
         prompt += "\n"
-        
+
     prompt += "Return the updated ProjectPlan."
-    
-    # Execute the refinement
-    result = await refinement_agent.run(prompt)
-    return result.output
+
+    try:
+        # Execute the refinement
+        result = await refinement_agent.run(prompt)
+        refined_plan = result.output
+
+        # Validate that changes were actually made
+        if refined_plan.model_dump_json() == current_plan.model_dump_json():
+            print("⚠️  WARNING: Refinement produced identical plan. LLM may have ignored feedback.")
+
+        return refined_plan
+    except Exception as e:
+        print(f"❌ ERROR: Refinement failed: {e}")
+        import traceback
+        traceback.print_exc()
+        raise

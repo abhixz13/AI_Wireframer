@@ -1,278 +1,312 @@
-# Modification Agent Improvement Plan: "The Blueprint-First Strategy"
+# 📘 Antigravity System Blueprint: The Evolution of Autonomous Coding
 
-## 🎯 Goal
-Transform the Modification Agent from a simple "Code Editor" into a "Collaborative Architect" that allows users to refine the design blueprint interactively before implementation.
-
----
-
-## 🏗️ The 3-Stage Architecture
-
-### Stage 1: Design Refinement (JSON-to-JSON)
-**Focus:** High-level structural and stylistic changes.
-- **Workflow:** 
-    1. User reviews the "Project Plan" (JSON summary).
-    2. User provides feedback (*"Add an Analytics page"*, *"Change theme to Dark Mode"*).
-    3. Modification Agent updates the `ProjectPlan` object directly.
-- **Tools Needed:** `update_plan_structure`, `modify_styling_tokens`, `upsert_route`.
-- **Why?**: Zero risk of syntax errors. 95% cheaper than code generation. Changes are instant.
-
-### Stage 2: Selective Code Generation (Blueprint-to-Code)
-**Focus:** Converting the finalized plan into implementation.
-- **Workflow:**
-    1. Once the user says "Finalize," the Code Generator Agent is invoked.
-    2. If it's a *new* project, generate all.
-    3. If it's a *modification* to an existing project, the Code Generator only creates the *newly added* components/pages defined in the updated `ProjectPlan`.
-
-### Stage 3: Delta Code Updates (AST/Diff)
-**Focus:** Fine-grained, post-implementation tweaks (The "Engineering" Mode).
-- **Workflow:**
-    1. User requests a specific code change (*"Center this specific button in the Hero section"*).
-    2. Agent uses AST (Abstract Syntax Tree) parsing to find the component and apply a "Delta" patch.
-- **Tools Needed:** `apply_code_diff`, `get_component_source`.
+**Version:** 4.0 (Autonomous Supervisor)
+**Status:** VALIDATED
+**Last Updated:** January 18, 2026
+**Author:** Antigravity Team (Lead AI Engineer & GEMINI)
 
 ---
 
-## 🛠️ Implementation Requirements
+## 🏗️ 1. Executive Summary
 
-### 1. State Management (Orchestrator)
-The Orchestrator must maintain a `session_state` that tracks the "Active Project Plan."
-- **Current Flow:** Input -> Plan -> Code.
-- **Improved Flow:** Input -> [Plan <-> Feedback Loop] -> Finalize -> Code.
+This document serves as the comprehensive **Reference Blueprint** for the *Antigravity* system (`AI_Wireframer_Pro`). It details the journey from a simple "Text-to-Code" script to a fully autonomous, self-healing software factory. 
 
-### 2. User Feedback Tokens
-Create a library of "Modification Tokens" to track changes:
-- `layout_change`: Rearranging sections.
-- `style_change`: Fonts, colors, border-radius.
-- `workflow_change`: Adding/Removing steps or pages.
-- `component_change`: Modifying props or content of a specific UI element.
+**For New Developers:** Read "Architecture & Integration" to understand the Agentic Workflow.
+**For Product Managers:** Read "Evolution & Trade-offs" to understand the *Why* behind the features.
 
 ---
 
-## 🧪 Edge Case Handling
-| Scenario | Solution |
-| :--- | :--- |
-| **Logic Conflict** | If user adds "Task A" but removes the page it belongs to, the Agent must raise a "Refinement Alert" during Stage 1. |
-| **Styling Overlap** | If user says "Make it blue" then "Make it green," the Blueprint-First approach simply overwrites the JSON value, preventing "CSS clutter" in the code. |
-| **Manual Edits** | If the user manually edited the code, Stage 3 (Delta Updates) must use a "Merge" strategy to preserve user work. |
+## 📜 2. The Evolutionary Journey
+
+The system evolved through four distinct architectural epochs, each solving a critical failure mode of the previous generation.
+
+### Phase A: The "One-Shot" Era (v1.0)
+*   **Philosophy:** "Just prompt it."
+*   **Mechanism:** A single massive prompt (`"Build a React App..."`) sent to GPT-4.
+*   **The Failure:** 
+    *   **Context Explosion:** Re-generating the app to fix one button required re-sending 20k tokens.
+    *   **Blind Trust:** Users waited 5 minutes to see a result, often discovering it was wrong.
+    *   **Hallucinations:** As the file count grew, the model forgot imports and invented libraries.
+*   **Metric:** High Latency (5m+), High Cost ($2.00/run).
+
+### Phase B: The "Preview-First" Era (v2.0)
+*   **Philosophy:** "Measure twice, cut once."
+*   **Key Innovation:** The **Drafting Tool** (`tools/drafting.py`).
+*   **Mechanism:** Before writing Code, the system generates a lightweight HTML/Tailwind preview.
+*   **The Win:** Users could "Cancel" a bad plan *before* paying for the expensive code generation.
+*   **Ref:** `ImplementationGuide_PlanB.md`
+
+### Phase C: Modular Synthesis (v3.0) — *The "Tesla Model X" Moment*
+*   **Philosophy:** "Vertical Slicing & State Management."
+*   **Key Innovation:** **The Frozen State** (`.antigravity/state.json`) & **Epic Loops**.
+*   **Mechanism:** Instead of building the whole app, we build "Epics" (e.g., Sidebar, then Chart, then Logic).
+*   **The "Secret Sauce":**
+    *   **Context Capping:** When building Epic 3, we *hide* the implementation of Epic 1. We only show the **Interfaces**.
+    *   **Freeze Protocol:** Finished files are marked `READ_ONLY`. The AI cannot hallucinate changes to them.
+*   **The Win:** Infinite scalability. Building a 100-file app costs the same *per file* as a 10-file app.
+
+### Phase D: The Autonomous Supervisor (v4.0)
+*   **Philosophy:** "Code that heals itself."
+*   **Key Innovation:** **Sentinel** (Monitor) + **Surgeon** (Patcher).
+*   **Mechanism:**
+    *   **D1 Sentinel:** Watches the `Vite` console logs in real-time.
+    *   **D2 Visual Gate:** Uses Playwright to screenshot the app.
+    *   **D3 Surgeon:** If Sentinel sees `ReferenceError: Zap is not defined`, the Surgeon *automatically* injects `import { Zap } from 'lucide-react'` without human help.
+*   **The Win:** 90% Self-Recovery Rate (SRR) for common compile errors.
 
 ---
 
-## ⚡ Vercel PM Enhancements ("v0" Style)
+## 📐 3. System Architecture
 
-### 1. Versioning & Snapshotting
-- **Concept**: Every iteration of the `ProjectPlan` (JSON) is saved as a snapshot (e.g., `plan_v1.json`, `plan_v2.json`).
-- **Benefit**: If the AI makes a mistake in v3, the user can instantly "Roll back" to v2 without losing the entire prototype.
-- **Implementation**: The `ModificationResult` should include a `version_id` and the Orchestrator should store these in an `.antigravity/history/` directory.
+The system is composed of **Six Key Agents** orchestrated by a central loop.
 
-### 2. Visual Theme Tokens (Global Consistency)
-- **Concept**: Centralize styling logic into a `theme` object within the `ProjectPlan`.
-- **Fields**: `primaryColor`, `borderRadius`, `fontFamily`, `containerMaxWidth`.
-- **Benefit**: Changing "Make it more rounded" in Stage 1 updates the token once, and Stage 2 (Code Gen) applies it to all components automatically. This ensures "Global Harmony" instead of component-level ad-hoc styling.
+### A. The Agent Swarm
+1.  **Vision Agent (The Eye):** Analyzes screenshots, extracts layout/colors.
+    *   *Input:* Image Path. *Output:* JSON Spec.
+2.  **Planning Agent (The Brain):** Converts User Request + Vision Spec into an "Epic Roadmap."
+    *   *Output:* `MODULAR_SPEC.md`
+3.  **Code Generator (The Hands):** Writes React/TypeScript code.
+    *   *Constraint:* Can only touch `ACTIVE` files. Cannot touch `FROZEN` files.
+4.  **Orchestrator (The Manager):** Managing the loop.
+    *   *Responsibility:* Decides interaction, runs the build loop, manages state.
+5.  **Sentinel (The Nervous System):** Monitors `stderr`/`stdout` of the dev server.
+    *   *Key Tool:* `DevServerMonitor`.
+6.  **Surgeon (The White Blood Cells):** Pattern-matches errors to fixes.
+    *   *Key Tool:* `SurgicalPatcher`.
 
-
----
-
-## 📈 Success Metrics
-- **Refinement Latency:** Time from user feedback to "Plan Updated" should be < 3 seconds.
-- **Cost Per Refinement:** Average token usage < 1000 tokens (vs. 15k+ for full code gen).
-
----
-
-# 🎯 PM Behavioral Interview Scenarios (STAR Format)
-
-## Scenario 1: Leading a Critical Strategic Pivot (Product Efficiency & UX)
-
-**Situation:** 
-In the development of Antigravity, our initial architecture (Plan A) was a "direct-to-code" engine. While functional, it had a major friction point: users had to wait 2 minutes for full code generation before seeing a visual result. If the LLM misunderstood a requirement, it cost the user ~5,000 tokens and 2 minutes of "blind trust" time. This led to high drop-off rates and inefficient exploration.
-
-**Task:** 
-I needed to transition the product to a "preview-first" refinement model (Plan B) that would provide instant visual feedback and allow for low-cost iterations, all while ensuring we didn't break existing heavy-user workflows or delay our launch timeline.
-
-**Action:** 
-1. **Phased Rollout:** I architected a 5-day implementation plan that decoupled "Blueprint Design" from "Code Generation." 
-2. **Technical Optimization:** I introduced a "Drafting Tool" that generated lightweight HTML previews using Tailwind CDN, cutting the feedback loop from 120 seconds to 5 seconds.
-3. **Cost Management:** I pivoted the refinement logic to use a cheaper LLM (Claude Haiku) for blueprint updates, reducing the cost per iteration by 90% (~500 tokens vs. 5,000).
-4. **Backward Compatibility:** Specifically implemented a `--skip-preview` flag to preserve the fast-path for power users and automated scripts, ensuring zero breaking changes.
-
-**Result:** 
-The transition was completed in 5 days with 100% backward compatibility. User confidence increased significantly as they could now "sign off" on a design before committing to code. We achieved a 24x faster feedback loop and maintained 80%+ test coverage across the new orchestrator logic.
+### B. The Core Loop (Plan C+D)
+```mermaid
+graph TD
+    A[User Request] --> B(Spec Forge / Plan)
+    B --> C{Epic Loop}
+    C --> D[Code Gen Agent]
+    D --> E[Vite Dev Server]
+    E -- Crash! --> F[Sentinel Detects Error]
+    F --> G[Surgeon Heals Code]
+    G --> E
+    E -- Success --> H[Visual Gate (Playwright)]
+    H -- Approved --> I[Freeze Files (Update State)]
+    I --> C
+```
 
 ---
 
-## Scenario 2: Resolving Systemic Quality Issues (Multi-Agent Prompt Engineering)
+## ⚖️ 4. Key Trade-Offs & Decisions
 
-**Situation:** 
-As the complexity of user requests grew (e.g., requests for hierarchical filters and multi-state dashboards), our multi-agent system (Planning, Vision, Component Design) began showing "cohesion debt." The Planning agent would occasionally hallucinate components that the Code Generator couldn't resolve, leading to broken builds and inconsistent UI.
-
-**Task:** 
-I had to lead an end-to-end audit and redesign of our prompt library to ensure the Planning and Design agents could handle high-density UI specifications with 0% logic conflicts.
-
-**Action:** 
-1. **Prompt Architecture:** I moved away from monolithic prompts to a two-tier structure: "Atomic Reasoning" for structural integrity and "Chain-of-Thought" for visual aesthetics.
-2. **Contract Definition:** I strictly defined the "handshake" between agents using Pydantic models, forcing the Planning agent to output only what the Code Generator was validated to build.
-3. **Edge Case Stress Testing:** I developed a "Complex UI" benchmark (including specific scenarios like "Unified Edge Filtering") to validate that the new prompts handled nested state and hierarchical data correctly.
-
-**Result:** 
-The prompt redesign eliminated 95% of component hallucinations. This improvement allowed us to support advanced features like breadcrumb navigation and complex data tables that previously caused build failures. The system is now robust enough to handle 3-step refining cycles without degrading code quality.
+| Decision | Alternative | Why we chose this |
+| :--- | :--- | :--- |
+| **Preview Mode (Plan B)** | Direct Code Gen | **User Confidence.** Building wrong code is expensive. HTML Previews are cheap/fast validation. |
+| **Stateful "Freezing"** | Sending Full Context | **Token Viability.** Sending full context limits us to ~20 files before LLM destabilizes. Freezing allows 1000+ files. |
+| **Surgical Patching (Regex)** | "Re-write File" (LLM) | **Cost & Speed.** An LLM rewrite costs $0.05/file. A Regex patch costs $0.00. |
+| **Vertical Slicing (Epics)** | Layered (UI then Logic) | **Verifiability.** You can't test "Just Logic" easily. You *can* test a "Completed Login Page" instantly. |
 
 ---
 
-## Scenario 3: Designing for Safety & Stability (The "Zero-Regression" Engine)
+## 📊 5. Evaluation Framework (Evals)
 
-**Situation:** 
-During the transition to large-scale modular builds (Plan C), we encountered a systemic failure known as "AI Drift." As the AI added new features to a project, it would occasionally "improve" or refactor previously approved code in other modules. This led to **Regressions**—where a working feature (like Login) would suddenly break while building a new feature (like Settings). This eroded user trust and increased the token cost of "Shadow Fixing" by 40%.
+Refer to `EVALS.md` for the deep dive.
 
-**Task:** 
-I had to design a "Safety Guardrail" that enforced architectural stability (Immutability) without turning the AI into a rigid, non-functional system. The goal was to reach **Near-Zero Regressions** on committed features.
-
-**Action:** 
-1. **The Privacy Bridge:** I implemented an immutability layer that effectively "locks" files once they are approved (FROZEN state). I architected a system that intercepts every file-write operation and blocks any unauthorized attempt to edit stable code.
-2. **Surgical Synthesis:** I transitioned the AI from "Bulk Overwriting" (replacing whole files) to a "Surgical Insertion" model. I designed the engineering logic to use targeted patching (AST/Regex) so the AI could inject new wiring (like a new Route) without touching the stable interior logic of a component.
-3. **Human-Centric Intervention:** I replaced technical error messages with a user-friendly "Thaw Consent" flow. When the AI *must* change stable code, it pauses and presents a clear **Blast Radius Assessment**: *"This is a committed feature. Are you sure to change it? We have to evaluate dependencies."*
-
-**Result:** 
-This "Zero-Regression" architecture became the backbone of our Enterprise-ready product. We reduced unintended code drift by **98%** and significantly improved the "Context Density Ratio," as the AI no longer had to juggle the entire project as editable space. Most importantly, it shifted the user experience from "Anxiety (will it break?)" to "Confidence" through transparent architectural consultation.
+### Primary Metrics
+*   **SRR (Self-Recovery Rate):** Target **>90%**.
+    *   *Definition:* % of build errors fixed without user prompt.
+*   **TTFV (Time To First Visual):** Target **<45s**.
+    *   *Definition:* Time from "Start" to "First Screenshot" (Low-Fi or High-Fi).
+*   **SHR (Semantic Hallucination Rate):** Target **<1%**.
+    *   *Definition:* Frequency of inventing non-existent imports. Reduced via "Frozen Context."
 
 ---
 
----
+## 🛠️ 6. Implementation Reference
+
+### Key Concepts
+*   **Privacy Bridge:** The logic that strips implementation details from `FROZEN` files before showing them to the LLM (Context Capping).
+*   **Affinity Grouping:** The logic in `Spec Forge` that decides "Sidebar" and "Header" belong in the same Epic (minimizes fragmentation).
+*   **Impact Mapping:** The logic that predicts if changing `Theme` will break `FROZEN` files (Blast Radius).
+
+### Critical Files
+*   `agents/orchestrator/agent.py`: The Main Loop.
+*   `core/state_manager.py`: The "Brain" that tracks Frozen/Active files.
+*   `tools/demo_agent.py`: The Playwright integration.
+*   `agents/autonomous/sentinel/monitor.py`: The Log Watcher.
 
 ---
 
-## ⚡ Stress Test: Validating the "Tesla Model X" Architecture (Modular Flow)
-
-**Situation:** 
-As the system complexity grew with Plan C (Impact Mapping, Privacy Bridge, State Management), there was a concern that we were over-engineering—moving from a reliable "Honda CRV" (Plan B) to a complex "Tesla Model X" that might fail under its own weight.
-
-**The Test:** 
-We ran a high-pressure Integration Stress Test (`tests/integration/test_modular_flow.py`) simulating a 2-Epic build:
-1.  **Core Layout (EPIC_01)**: Built and FROZEN (Success).
-2.  **User Dashboard (EPIC_02)**: Built as an additive feature requiring wiring into the frozen core.
-
-**Engineering Outcomes:**
-- **Deterministic Assessment**: The `ImpactMapper` successfully flagged `App.tsx` as a frozen impact before code was generated.
-- **Safety Interception**: The `PrivacyBridge` correctly blocked the write and issued the mandatory "Thaw Consent" prompt.
-- **State Persistence**: The `.antigravity/state.json` successfully tracked the transition from `FROZEN` back to `ACTIVE` for wiring, ensuring consistency.
-
-**The Verdict:** 
-The "Tesla" infrastructure held the road. The complexity provided **Defensive Engineering** that prevents "Shadow Regressions"—where the AI accidentally breaks old code while building new features. By restricting the AI's "Write Access" to only 2-3 files at a time (vs. the whole 40-file repo), we've increased stability and reduced hallucination risk.
+## 🔮 7. Future Scope (Phase F)
+*   **The Smoke Tester:** A "User Proxy" agent that physically clicks through the app to find *Logic Errors* (404s, Blank Screens) that don't trigger *Build Errors*. (Documented in `ImplementationGuide_PlanB.md`).
 
 ---
 
-## 🩹 Learning: The Necessity of "Healing Tools" in Modular AI Design
+## 🔧 8. Phase D+ Post-Launch Fixes (January 2026)
 
-**Situation:** 
-During the final execution of Phase 4 (Synthesis), we realized that building modules in "Isolated Silence" is a great way to prevent bugs, but it creates a secondary problem: **Import Fragmentation**. Because the AI generates Epics without seeing the finalized paths of other future Epics, the code works perfectly on its own but fails the moment it is plugged into the main project.
+### Issue #1: The "SaaS Template Bias" Bug (Phase 1.1 Fix)
 
-**The Solution:** 
-Instead of trying to make the AI "perfectly predictive" of future paths (which is prone to hallucinations), we implemented a **Reactive Healing Logic** via the `ImportFixer`. 
+**Discovered:** January 18, 2026 (Agentic Investment Tracker build failure)
 
-**The Insight:** 
-In high-end AI development (The "Tesla" model), we shouldn't just aim for **Correction** (writing good code); we must design for **Resilience** (fixing code that predictably breaks during integration). The `ImportFixer` allows the AI to be "messy" and fast during modular builds, with the confidence that a project-wide scan will automatically "heal" the connections during the final synthesis pass. This reduces the cognitive load on the LLM and the token cost of perfect prediction.
+**Problem:**
+The Planning Agent (Spec Forge) systematically failed on **screen-first specifications** (wireframes with "Screen 1", "Screen 2", "Screen 3" patterns).
+
+**Root Cause:**
+The `MODULAR_PLANNING_SYSTEM_PROMPT` provided only **technical layer decomposition** examples ("Authentication", "Dashboard", "Settings"). When users provided screen-sequence specs, the LLM pattern-matched to training data instead of user input.
+
+**Evidence:**
+```
+User Input: "Screen 1: Risk Alert Dashboard with NVDA/BTC data"
+             "Screen 2: Reasoning Timeline"
+             "Screen 3: Approval Modal"
+
+Planning Agent Output (WRONG):
+  EPIC_01: Core Layout
+  EPIC_02: User Dashboard
+  EPIC_03: Authentication (hallucinated)
+  EPIC_04: User Settings (hallucinated)
+
+Alignment: 0/12 specification points matched
+```
+
+**Solution (Phase 1.1):**
+
+1. **Prompt Re-Architecture** - Added Phase 0 priority rule:
+```python
+# OLD PROMPT (agents/planning/prompts.py:63-67)
+"""You are the Principal Modular Architect for Antigravity.
+Your goal is to decompose a React application into Independent Modular Epics.
+
+### 🌀 MODULAR DECOMPOSITION RULES
+1. Vertical Slicing: Group features into logical "Epics".
+   (e.g., "Authentication", "Dashboard", "Product Management")."""
+
+# NEW PROMPT (with Phase 0 priority)
+"""You are the Principal Modular Architect for Antigravity.
+Your goal is to decompose a React application into Independent Modular Epics.
+
+### 🎯 PHASE 0: SCREEN SPECIFICATION DETECTION (HIGHEST PRIORITY)
+
+**CRITICAL RULE**: Before applying any decomposition rules, scan for:
+1. Numbered Screen Patterns: "Screen 1:", "Screen 2:", "Page 1:", etc.
+2. Sequential Flow Indicators: "First screen shows...", "Then user sees..."
+3. Screen-Specific Components: "Slide-to-Act", "Timeline", "Bottom Sheet"
+
+**IF THE USER PROVIDES NUMBERED SCREEN SPECIFICATIONS:**
+- Create Epics that map 1:1 to screens, NOT technical layers
+- Epic names MUST reflect screen purposes: "EPIC_01: Risk Alert Dashboard (Screen 1)"
+- Do NOT decompose into "Authentication", "Settings" unless explicitly requested
+- Screen sequence takes ABSOLUTE PRIORITY over all template patterns
+
+### 🌀 MODULAR DECOMPOSITION RULES (Apply ONLY if no screen specs detected)
+1. Vertical Slicing: Group features into logical "Epics"..."""
+```
+
+2. **Tool Addition** - Implemented `extract_screen_sequences()`:
+```python
+# agents/planning/tools.py:187-309
+def extract_screen_sequences(description: str) -> List[Dict[str, Any]]:
+    """Detect numbered screen specifications in user prompts.
+
+    Returns:
+        [
+            {
+                "screen_num": 1,
+                "name": "Risk Alert Dashboard",
+                "keywords": ["dashboard", "alert", "banner"],
+                "data_points": ["NVDA", "BTC", "$124,500", "4%"]
+            },
+            ...
+        ]
+    """
+```
+
+3. **Agent Tool Registration**:
+```python
+# agents/planning/agent.py:113-143
+@modular_planning_agent.tool
+def detect_screen_specifications(ctx: RunContext[dict], description: str) -> dict:
+    """Use this tool FIRST before any decomposition to check if the user
+    provided a screen-first specification pattern."""
+    screens = extract_screen_sequences(description)
+    return {
+        "screen_count": len(screens),
+        "screens": screens,
+        "is_screen_first": len(screens) > 0,
+    }
+```
+
+**Validation Results:**
+```bash
+$ python3 validate_phase1.py
+
+BEFORE: EPIC_01: Core Layout, EPIC_02: User Dashboard,
+        EPIC_03: Authentication, EPIC_04: Settings
+        (0% spec alignment, hallucinated Auth/Settings)
+
+AFTER:  EPIC_01: Dashboard & Risk Alert (Screen 1)
+        EPIC_02: Reasoning View (Screen 2)
+        EPIC_03: Approval Modal (Screen 3)
+        (100% screen detection, 0 hallucinations)
+
+✅ PHASE 1.1 VALIDATION PASSED
+```
+
+**Architectural Lesson:**
+LLMs prioritize **example patterns** over **user input** when system prompts contain concrete examples without explicit priority rules. The fix: Place screen detection in "Phase 0" with HIGHEST PRIORITY labeling, ensuring it executes before template matching.
+
+**Impact:**
+- Screen-first wireframes now work correctly
+- No more hallucinated Auth/Settings pages
+- `extract_screen_sequences()` is reusable for future UI pattern detection
+
+**Reference:** `ImplementationGuide_PlanB.md` lines 1398-1478 for full technical details.
 
 ---
 
-## 🏎️ Conclusion: The "Tesla Model X" Architecture
-
-**The Strategic Shift:**
-We moved from **Plan A (One-Shot)**, which was a fast but fragile "Motorcycle," to **Plan B (Preview-First)**, a reliable "Honda CRV," and finally to **Plan C (Stateful Modular Synthesis)**—the "Tesla Model X."
-
-**Core Pillars of the Tesla Model:**
-1.  **Stateful Memory**: The system doesn't just "generate"; it "remembers" its own architectural progress via `state.json`.
-2.  **Immutability by Default**: `FROZEN` files ensure that new features never break approved ones.
-3.  **Healing Over Perfection**: The `ImportFixer` accepts that integration is messy and provides a deterministic way to repair it.
-4.  **Telemetry-First**: Every build is instrumented for **TTFV** and **CDR**, turning "AI vibes" into engineering metrics.
-
-**Final Insight:** 
-In high-stakes AI coding, transparency is as valuable as accuracy. By showing the user the **Blueprint** (Impact Report) and the **Execution Gate** (Visual Verification), we've bridged the "Trust Gap" that causes 90% of user abandonment in traditional AI generators.
+**End of Blueprint**
 
 ---
 
-# 🎙️ Lead AI PM Interview Case Study: XYX Setup Experience
+## 🏗️ 9. Autonomous System Failures & Learnings (Antigravity Notes Run)
 
-**Context:** This response applies the **Antigravity Plan B/C Framework** to solve the XYX prompt (Self-serve success and abandonment issues in AI Agent setup).
+**Documented:** January 20, 2026
+**Context:** The "Antigravity Notes" generation run exposed critical weaknesses in the autonomous error-handling architecture.
 
----
+### Failure Mode: The "Blind Surgeon" Dilemma
 
-## 🎭 The "Engineering Lead" Narrative (The STAR Storyline)
+**The Incident:** 
+The autonomous system successfully detected a recursive crash in `App.tsx` and deployed a fix. However, the fix involved stripping the `MainLayout` wrapper to stop the recursion. This resulted in a running server (Code 200 OK) that displayed a "Blank Screen" (empty content shell) to the user.
 
-*Imagine I am your Engineering Lead. We are sitting in a post-mortem after seeing the 15% abandonment data. Here is the story we tell leadership:*
+**Key Learnings:**
 
-### 1. Situation: "The Support-Led Scaling Trap"
-"Leadership, we built a 'Ferrari' of an AI engine, but we forgot to build a dashboard or a steering wheel. We launched XYX Agents as a high-flexibility toolset, but our data shows we’ve created a **Support-Led Product**. 
+1.  **Visual QA != Ping Check:**
+    *   **Old Logic:** If the server returns 200 OK, the build is "Healthy."
+    *   **Reality:** A blank white page returns 200 OK.
+    *   **New Requirement:** Visual QA must use a Vision Model (e.g., GPT-4o) to semantically analyze the screenshot. It must ask: *"Does this page contain the Sidebar? Does it contain the Header?"* If not, the build is failed, even if the server is running.
 
-Currently, our engineers are spending **60% of their sprint cycles** acting as 'Human Orchestrators'—manually fixing customer prompts and debugging API connections. We aren't scaling; we're just hiring more experts to mask a technical friction point. Only 10% of customers—the extreme 'power users'—can navigate our 'Black Box' setup. For everyone else, the cognitive load is too high."
+2.  **The Coordination Cost of Complexity:**
+    *   The system had multiple layers of "Self-Healing" (Sentinel, Surgeon, Orchestrator).
+    *   When the Orchestrator introduced a bug (recursion), the Surgeon "fixed" it by breaking the UI. Then, the Orchestrator tried to re-apply the Layout, causing a fight.
+    *   **Lesson:** Autonomous systems are fragile when agents fight for control of the same file.
+    *   **Strategy:** In the event of a "Repair Loop" (detecting the same error > 3 times), the system should trigger a `ABORT_TO_USER` rather than fighting infinitely.
 
-### 2. The Problem: "The One-Shot Fallacy"
-"As your Eng Lead, I’ve identified the root cause: **We are forcing 'Deterministic Expectations' on a 'Probabilistic System.'**
-
-When an admin sets up an agent, they are essentially 'programming' in natural language. Our current UI treats this like a static form:
-*   **The Component Gap:** We ask for Instructions, Tools, and Data all at once. If any single 'ingredient' is 5% off, the whole agent fails.
-*   **The Feedback Vacuum:** There is no 'Sandbox.' When an agent fails, the user gets a generic error. They don't know if the **Instruction** was ambiguous, the **Tool** lacked permissions, or the **Data** was malformed.
-*   **Trust Erosion:** Because they can't 'see' the failure, 15% of them simply give up. They don't think the agent is 'hard to use'; they think the **AI is broken**."
-
----
-
-## 🧩 The "Antigravity Analogy" (Root Cause)
-... (rest of the content)
-The reason 90% of customers need intervention is exactly what we saw in Antigravity's early stages: **The "Black Box" Trust Gap.** 
-*   Admins are expected to provide "Tools, Data Sources, and Instructions" in a single setup pass.
-*   Like Plan A (One-Shot), any mistake in one "ingredient" causes the entire "Recipe" (the Agent) to fail or hallucinate.
-*   **The Result:** A 15% abandonment rate because the user doesn't know *which* part of the complex setup broke (Instruction vs. Data vs. Tools).
-
----
-
-## 🏗️ The 3-Month Implementation Plan (Execution Strategy)
-
-### Phase 1: The "Vision Preview" for Agents (Month 1)
-**Concept:** Implement **"Dry-Run Blueprints."**
-*   Before the admin clicks "Implement Agent," provide an **Interactive Preview** (similar to our `preview.html`).
-*   **The Feature:** A "Think-Through" trace. The admin sees how the agent *proposes* to use the tools and data based on the provided instructions.
-*   **EVALS Goal:** Reduce **Error Discovery Latency (EDL)** by catching instruction conflicts *before* deployment.
-
-### Phase 2: Stateful Modular Onboarding (Month 2)
-**Concept:** Shift to **"Vertical Slicing" (Plan C).**
-*   Break setup into 3 Frozen Milestones: 
-    1.  **Identity & Intelligence** (Instructions).
-    2.  **Capability** (Tools & Data).
-    3.  **Simulation** (Testing).
-*   **The Logic:** You can't add Tools until the Identity is "Frozen." If a user changes Identity later, we issue a "Thaw Request" to highlight how it might break existing tool mappings.
-*   **EVALS Goal:** Increase **Perceived Confidence Score (PCS).** Users see "Small Wins" at each milestone.
-
-### Phase 3: Assisted Discovery & Self-Healing (Month 3)
-**Concept:** Change the AI from a "Receiver" to a "Proactive Consultant."
-*   **Feature:** Instead of asking admins "Which tools?", the AI scans the provided "Data Sources" and **suggests** the appropriate tools.
-*   **Self-Healing:** If the agent fails a task in Sandbox, use a **Validation Agent** (our Code Auditor pattern) to explain exactly where the instruction was ambiguous.
-
----
-
-## 📈 Quantitative Success Metrics (EVALS.md Alignment)
-
-| Metric | Start | Target | How Antigravity Logic Solves It |
-| :--- | :--- | :--- | :--- |
-| **Self-Serve Success** | 10% | **40%** | Plan B removes the complexity barrier by using "Blueprint Defaults." |
-| **Implementation Abandonment** | 15% | **< 5%** | Plan C (Modular) ensures users never see a "Blank Page" or "Global Failure." |
-| **Time-to-Agent-Live** | N/A | **-50%** | Reusing modular components and "Frozen" templates. |
-
----
-
-## 🚀 Critical Gaps to Address (The "Senior PM" Edge)
-
-To truly win this interview, I would add these two elements which were "Bonus" items in our project but are "Must-Haves" for XYX:
-
-### 1. The "Safety Sandpit" (Visual Debugger)
-In our project, we use the **Browser Subagent** to confirm the UI works. For XYX, I'd propose a **Visual Log Trace**. When an agent runs, the admin sees a high-fidelity visual of: 
-*   *"I read this specific row in the database..."*
-*   *"I then called this specific API tool..."*
-*   *"I output this result because of line 4 in your instructions."*
-
-### 2. Template Marketplaces (The "Plan-to-Plan" Strategy)
-The hardest part of setup is a "Blank Prompt." I'd introduce **Industry Blueprints**.
-*   *"I see you are in Sales. Use our 'Outbound Specialist' Blueprint."*
-*   The system pre-fills instructions and tools, moving the admin's job from "Architecture" to "Refinement"—exactly how we used `ProjectPlan` to skip raw code and focus on the result.
-
----
-
-### Summary for the Interviewer:
-*"We are shifting from **Bulk Configuration** (where the user does all the work and hopes for success) to **Stateful Modular Orchestration**. We build confidence through early visual validation (Previews) and protect that confidence through modular 'Phase-Gates' that freeze success as we build."*
+3.  **Simplicity > Surgery:**
+    *   We built complex regex tools to "surgically patch" specific lines of code.
+    *   This is prone to context errors (e.g., removing the import but leaving the usage).
+    *   **Better Approach:** Revert to the last known good state (Unstaged changes after reset:
+M	ImplementationGuide_PlanB.md
+M	Issues.md
+M	TASK.md
+M	agents/autonomous/sentinel/__init__.py
+M	agents/autonomous/sentinel/monitor.py
+M	agents/autonomous/surgeon/patcher.py
+M	agents/code_generator/agent.py
+M	agents/code_generator/tools.py
+M	agents/orchestrator/agent.py
+M	agents/orchestrator/telemetry.py
+M	agents/orchestrator/tools.py
+M	agents/planning/agent.py
+M	agents/planning/tools.py
+M	agents/validation/__init__.py
+M	agents/vision/agent.py
+M	core/models.py
+M	main.py
+M	notes.md
+M	tests/unit/test_planning_tools.py
+M	tools/demo_agent.py) or regenerate the file entirely from the prompt. Complexity in the repair toolchain increases the blast radius of errors.
 

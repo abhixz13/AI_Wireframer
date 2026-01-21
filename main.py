@@ -45,10 +45,16 @@ def new(
         "-v",
         help="Skip phase-wise visual validation (Plan C only)"
     ),
+    output_dir: str = typer.Option(
+        "output",
+        "--output-dir",
+        "-o",
+        help="Base directory for the generated project"
+    ),
 ):
     """
     Build a new React prototype.
-    
+
     If 'description' is a path to an image, Antigravity will use the screenshot-to-prototype pipeline.
     Otherwise, it will use the text-to-prototype pipeline.
     """
@@ -58,6 +64,20 @@ def new(
         typer.secho("🎨 Preview-first mode enabled (Plan B).", fg=typer.colors.CYAN)
         typer.echo("   A quick blueprint will be generated for your review before any code is written.")
 
+    # Phase 1.7: CLI Validation Warning
+    if skip_validation or skip_preview:
+        typer.secho("\n⚠️  WARNING: Validation gates disabled", fg=typer.colors.YELLOW, bold=True)
+        typer.echo("   Phase 1.7 plan validation: ENABLED (automatic)")
+        if skip_preview:
+            typer.echo("   Preview refinement: DISABLED (--skip-preview)")
+        if skip_validation and use_plan_c:
+            typer.echo("   Epic visual validation: DISABLED (--skip-validation)")
+        typer.echo("\n   You are bypassing quality gates. Outputs may have defects.")
+
+        if not typer.confirm("   Continue without full validation?", default=False):
+            typer.secho("Cancelled by user.", fg=typer.colors.RED)
+            raise typer.Exit(0)
+
     try:
         # Run the orchestrator
         result = asyncio.run(run_orchestrator(
@@ -65,7 +85,8 @@ def new(
             context=context,
             skip_preview=skip_preview,
             use_plan_c=use_plan_c,
-            skip_epic_validation=skip_validation
+            skip_epic_validation=skip_validation,
+            output_dir=output_dir
         ))
         
         typer.secho("\n✅ Prototype successfully generated!", fg=typer.colors.GREEN, bold=True)

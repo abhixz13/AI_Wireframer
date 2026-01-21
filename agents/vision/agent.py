@@ -7,7 +7,7 @@ This agent analyzes screenshots using GPT-4o + Gemini in a 3-step process:
 
 Then merges outputs using ensemble strategy for optimal accuracy.
 """
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 from core.models import WireframeSpec
 from .tools import encode_image_to_base64, detect_image_type, merge_ensemble_outputs
 from .prompts import (
@@ -70,7 +70,11 @@ async def analyze_with_gemini(image_path: str) -> Dict[str, Any]:
     }
 
 
-async def run_vision_agent(image_path: str, context: str = "") -> WireframeSpec:
+async def run_vision_agent(
+    image_path: str, 
+    context: str = "",
+    telemetry: Optional[Any] = None
+) -> WireframeSpec:
     """Run Vision Agent with ensemble approach.
 
     Args:
@@ -85,11 +89,13 @@ async def run_vision_agent(image_path: str, context: str = "") -> WireframeSpec:
     image_type = detect_image_type(image_path)
 
     # Run both models in parallel
+    if telemetry: telemetry.set_active_tool("Vision Ensemble", f"gpt-4o and gemini-2.0-flash analyzing {image_path}")
     gpt4o_output = await analyze_with_gpt4o(image_path)
     gemini_output = await analyze_with_gemini(image_path)
 
     # Merge outputs using ensemble strategy
     merged = merge_ensemble_outputs(gpt4o_output, gemini_output)
+    if telemetry: telemetry.clear_active_tool()
 
     # Convert to WireframeSpec
     wireframe_spec = WireframeSpec(
